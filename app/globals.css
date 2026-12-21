@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@theme inline {
+  --color-forest: #1a3a2b;
+  --color-page: var(--page); --color-card: var(--surface); --color-ink: var(--ink);
+  --color-muted: var(--muted); --color-line: var(--line); --color-mint: var(--mint);
+  --color-peach: var(--peach); --color-good: var(--good); --color-bad: var(--bad);
+  --font-sans: var(--f-body), system-ui, sans-serif;
+  --font-mono: var(--f-num), monospace;
+}
+:root { --page:#f3f3ea; --surface:#fff; --ink:#222820; --muted:#646b62; --line:#d9ddd5; --mint:#dcede1; --peach:#fff3e8; --good:#1f7a4c; --bad:#b9483c; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root { --page:#101713; --surface:#18221c; --ink:#edf1ea; --muted:#a3ada3; --line:#2d3a32; --mint:#23402f; --peach:#3b2a20; --good:#6fd39c; --bad:#f0907f; color-scheme: dark; }
+}
+body { background: var(--page); color: var(--ink); }
+h1, h2 { font-family: var(--f-head), system-ui, sans-serif; font-weight: 700; }
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-card; }
+  .num { @apply font-mono tabular-nums; }
+  .field { @apply mt-1 w-full rounded-xl border border-line bg-card px-4 py-3; }
+  .btn { @apply w-full rounded-xl bg-forest px-4 py-3 font-semibold text-white disabled:opacity-50; }
+}
