@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PaisaPath
 
-## Getting Started
+Your money, on the right path. A personal finance and trip expense app. Works offline; data stays on the device.
 
-First, run the development server:
+## Run on your PC
+    npm install
+    npm run dev        # http://localhost:3000
+    npm test
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Get the APK (no Android Studio needed)
+1. Push to `app-android` or `main`.
+2. On GitHub: **Actions → Android APK → latest run → Artifacts → PaisaPath-APK**.
+3. Unzip, copy the APK to your phone, open it and allow "install unknown apps".
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`PaisaPath-debug.apk` is for testing only. Each build signs it with a new key, so updating it means
+uninstalling first, **which erases its data**. Use the release APK for real records.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Signing the release APK (once)
+In PowerShell (`keytool` comes with any JDK, for example Temurin 21):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+    keytool -genkeypair -v -keystore $HOME\paisapath.jks -alias paisapath -keyalg RSA -keysize 2048 -validity 10000
+    [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\paisapath.jks")) | Set-Clipboard
 
-## Learn More
+On GitHub: **Settings → Secrets and variables → Actions**, add `KEYSTORE_BASE64` (paste) and
+`KEYSTORE_PASSWORD`. Then run the workflow again. Keep the `.jks` file and password safe and out of Git.
+If you lose them, you cannot update the installed app.
 
-To learn more about Next.js, take a look at the following resources:
+## Build locally instead (needs Android Studio and JDK 21)
+    npm run build
+    npx cap add android      # first time only
+    npm run android:sync
+    cd android; .\gradlew assembleDebug
+The APK appears in `android\app\build\outputs\apk\debug\`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Move your old browser data into the app
+Run `copy(JSON.stringify(localStorage))` in the browser console, save it as a `.txt` file, send it to
+your phone, then use **Settings → Restore from file**.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Layout
+- `lib/data.ts` storage, validation, calculations, CSV (tested in `lib/data.test.ts`)
+- `components/` screens; `app/globals.css` design system
+- `.github/workflows/android.yml` APK build

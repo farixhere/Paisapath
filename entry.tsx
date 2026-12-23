@@ -1,0 +1,1 @@
+import {createRoot} from 'react-dom/client';import App from '/home/claude/paisapath/components/App';createRoot(document.getElementById('r')).render(<App/>);

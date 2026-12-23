@@ -1,0 +1,1 @@
+export const Capacitor={isNativePlatform:()=>false};export const App={};export const Directory={};export const Encoding={};export const Filesystem={};export const Share={};

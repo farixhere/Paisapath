@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Android (generated) and builds
+/android/
+/releases/
+*.jks
+*.keystore
