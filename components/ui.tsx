@@ -43,8 +43,8 @@ const COLORS = ["#0f8a6a", "#e8a33d", "#4c7bd9", "#d9604c", "#8b6bc7", "#6b7d78"
 export function Donut({ items }: { items: { name: string; total: number }[] }) {
   const total = items.reduce((a, i) => a + i.total, 0);
   if (!total) return <p className="muted">No expenses to chart yet.</p>;
-  let at = 0;
-  const stops = items.map((i, n) => { const from = at; at += (i.total / total) * 100; return `${COLORS[n % COLORS.length]} ${from}% ${at}%`; });
+  const share = (list: { total: number }[]) => (list.reduce((a, i) => a + i.total, 0) / total) * 100;
+  const stops = items.map((_, n) => `${COLORS[n % COLORS.length]} ${share(items.slice(0, n))}% ${share(items.slice(0, n + 1))}%`);
   return (
     <div className="donut-wrap">
       <div className="donut" style={{ background: `conic-gradient(${stops.join(",")})` }} role="img" aria-label="Spending by category" />

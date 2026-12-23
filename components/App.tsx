@@ -20,6 +20,8 @@ export default function App({ start = "home" }: { start?: string }) {
   const [question, setQuestion] = useState<Question | null>(null), [typed, setTyped] = useState("");
   const current = useRef<Data | null>(null);
 
+  // localStorage and the URL hash only exist in the browser, so they are read after the first render.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
       const loaded = loadData(localStorage);
@@ -30,6 +32,7 @@ export default function App({ start = "home" }: { start?: string }) {
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, [start]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Android back button: close an open dialog, then go back a screen, then leave the app.
   useEffect(() => {
