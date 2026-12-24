@@ -14,7 +14,7 @@ for (const dir of readdirSync(res)) {
   if (dir.startsWith("drawable") && existsSync(join(res, dir, "splash.png"))) copyFileSync(join(art, "splash.png"), join(res, dir, "splash.png"));
 }
 writeFileSync(join(res, "values/ic_launcher_background.xml"),
-  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0B6E54</color>\n</resources>\n');
+  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0A5C40</color>\n</resources>\n');
 
 const gradle = "android/app/build.gradle";
 const code = Number(process.env.GITHUB_RUN_NUMBER || 1);
