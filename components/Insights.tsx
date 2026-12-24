@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { TX_CATEGORIES, byCategory, lastMonths, localDate, money, parseAmount, totals, type Data } from "../lib/data";
-import { Bar, Columns, Donut, Field, Sheet, useApp } from "./ui";
+import { Amount, Bar, Bubbles, Columns, Field, Icon, Sheet, useApp } from "./ui";
 
 export function budgetRows(data: Data, month: string) {
   const spent = data.transactions.filter((t) => t.amount < 0 && t.date?.startsWith(month));
@@ -45,21 +45,27 @@ export function Insights() {
   const spending = byCategory(data.transactions.filter((t) => t.amount < 0 && t.date?.startsWith(month)).map((t) => ({ category: t.category, amount: -t.amount })));
   const undated = data.transactions.filter((t) => !t.date).length;
   return (<>
-    <header className="row between"><h1>Insights</h1><input type="month" aria-label="Month" className="auto" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></header>
-    <section className="card pad">
-      <h2>{monthName(month, true)}</h2>
-      <p>Received <b className="good num">{money(now.income)}</b>, spent <b className="bad num">{money(now.spent)}</b>, leaving <b className="num">{money(now.balance)}</b>.</p>
-      {spending[0] && <p className="muted">Highest spending: {spending[0].name} ({money(spending[0].total)}).</p>}
-      {undated > 0 && <p className="muted">{undated} older transaction(s) have no date and aren’t counted by month. Open one and add a date to include it.</p>}
+    <section className="hero stack">
+      <div className="row between"><h1>Insights</h1><input type="month" aria-label="Month" className="auto glass" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+      {spending.length ? <Bubbles items={spending.slice(0, 6)} /> : <p className="center label">No expenses in {monthName(month, true)}</p>}
+    </section>
+    <section className="card pad lift">
+      <h2>Expenses</h2>
+      <p className="total num center"><Amount value={now.spent} /></p>
+      <div className="grid two">
+        <div className="tile"><span>Income</span><b className="num good">{money(now.income)}</b></div>
+        <div className="tile"><span>Left over</span><b className={`num ${now.balance < 0 ? "bad" : ""}`}>{money(now.balance)}</b></div>
+      </div>
+      {spending.length > 0 && <div className="rows">{spending.map((c) => <div key={c.name} className="item"><span className="dot"><Icon name={c.name} /></span><b className="grow clip">{c.name}</b><b className="num">{money(c.total)}</b></div>)}</div>}
+      {undated > 0 && <p className="muted small">{undated} without a date not counted.</p>}
     </section>
     <section className="card pad stack">
       <div className="row between"><h2>Budgets</h2><button className="link" onClick={() => setEditing(true)}>{rows.length ? "Edit" : "Set budgets"}</button></div>
-      {!rows.length && <p className="muted">Set a monthly or category limit to track what’s left.</p>}
+      {!rows.length && <p className="muted">No limits set yet.</p>}
       {rows.map((r) => <Bar key={r.name} label={r.name} value={r.spent} max={r.limit} tone={r.spent > r.limit ? "over" : r.spent >= r.limit * 0.8 ? "warn" : ""}
         note={r.spent > r.limit ? `${money(r.spent - r.limit)} over` : `${money(r.limit - r.spent)} left of ${money(r.limit)}`} />)}
     </section>
-    <section className="card pad"><h2>Spending by category</h2><Donut items={spending} /></section>
-    <section className="card pad"><h2>Income and expenses, 6 months</h2>
+    <section className="card pad"><h2>Last 6 months</h2>
       <Columns names={["Income", "Expenses"]} rows={lastMonths(6).map((m) => { const t = totals(data.transactions, m); return { label: monthName(m), a: t.income, b: t.spent }; })} />
     </section>
     {editing && <BudgetForm onClose={() => setEditing(false)} />}

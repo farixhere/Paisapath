@@ -1,16 +1,16 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App as NativeApp } from "@capacitor/app";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { KEYS, loadData, type Data } from "../lib/data";
-import { AppContext, Field, Sheet } from "./ui";
+import { AppContext, Field, Icon, Sheet } from "./ui";
 import { Home } from "./Home";
 import { Transactions } from "./Transactions";
 import { Trips } from "./Trips";
 import { Insights } from "./Insights";
 import { Settings } from "./Settings";
 
-const NAV = [["home", "Home", "M3 11l9-8 9 8M5 10v10h14V10"], ["transactions", "Money", "M4 7h16M4 12h16M4 17h10"], ["trips", "Trips", "M4 7h16v13H4zM9 7V4h6v3"], ["insights", "Insights", "M5 20V10M12 20V4M19 20v-7"], ["settings", "Settings", "M4 8h10M18 8h2M4 16h2M10 16h10M14 5v6M6 13v6"]];
+const NAV = [["home", "Home", "home"], ["transactions", "Money", "swap"], ["trips", "Trips", "trips"], ["insights", "Insights", "pie"], ["settings", "Settings", "grid"]];
 type Question = { text: string; action: string; word?: string; done: (ok: boolean) => void };
 
 export default function App({ start = "home" }: { start?: string }) {
@@ -47,6 +47,12 @@ export default function App({ start = "home" }: { start?: string }) {
   }, []);
 
   useEffect(() => { if (data) document.documentElement.dataset.theme = data.settings.theme; }, [data]);
+  // Light status bar icons over the green headers, otherwise follow the theme.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !data) return;
+    const green = !data.settings.onboarded || /^(home|trips|insights)/.test(route);
+    SystemBars.setStyle({ style: green ? SystemBarsStyle.Dark : data.settings.theme === "dark" ? SystemBarsStyle.Dark : data.settings.theme === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Default }).catch(() => {});
+  }, [data, route]);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 3500); return () => clearTimeout(t); }, [note]);
 
   // Only the parts that changed are written, and only after a user action.
@@ -68,14 +74,15 @@ export default function App({ start = "home" }: { start?: string }) {
   return (
     <AppContext.Provider value={{ data, update, toast: setNote, ask, go }}>
       {!data.settings.onboarded ? (
-        <main className="splash">
-          <img src="/icon.svg" alt="" width={88} height={88} /><h1>PaisaPath</h1><p className="muted">Your money, on the right path.</p>
-          <ul><li>See your balance and spending at a glance.</li><li>Run trip collections without the group-chat maths.</li><li>Everything stays on this device. Back it up in Settings.</li></ul>
-          <button className="btn" onClick={() => update({ settings: { ...data.settings, onboarded: true } })}>Get started</button>
+        <main className="welcome">
+          <h1>Your money,<br />on the right path.</h1>
+          <div className="art" aria-hidden="true"><i /><i /><div><img src="/icon.svg" alt="" width={44} height={44} /><b>₹</b><span>PaisaPath</span></div></div>
+          <p>Track spending and trips. Works offline.</p>
+          <button className="start-btn" onClick={() => update({ settings: { ...data.settings, onboarded: true } })}><span>Get started</span><i><Icon name="next" /></i></button>
         </main>
       ) : (<>
         <nav aria-label="Main"><strong><img src="/icon.svg" alt="" width={32} height={32} />PaisaPath</strong>
-          {NAV.map(([key, label, d]) => <a key={key} href={`#${key}`} aria-current={page === key ? "page" : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}</a>)}
+          {NAV.map(([key, label, icon]) => <a key={key} href={`#${key}`} aria-label={label} aria-current={page === key ? "page" : undefined}><Icon name={icon} /><span>{label}</span></a>)}
         </nav>
         <main className="page" key={route}>
           {warnings.map((w) => <p key={w} role="alert" className="alert">{w}</p>)}

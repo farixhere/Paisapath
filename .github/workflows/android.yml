@@ -4,7 +4,7 @@ on:
     branches: [app-android, main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write # needed to publish the APK on the Releases page
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,6 +12,7 @@ jobs:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: paisapath
+      NEXT_PUBLIC_VERSION: 1.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -46,6 +47,18 @@ jobs:
           else
             echo "::warning::No signing secrets yet, so only the debug APK was built. See README."
           fi
+      - name: Publish download page
+        if: github.ref == 'refs/heads/app-android'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f releases/PaisaPath-release.apk ]; then
+            apk=releases/PaisaPath-release.apk; note="Signed release. Updates install over the previous signed release."
+          else
+            apk=releases/PaisaPath-debug.apk; note="Test build. Back up your data, uninstall the old PaisaPath, then install this one. Restore from Settings."
+          fi
+          cp "$apk" PaisaPath.apk
+          gh release create "v$NEXT_PUBLIC_VERSION" PaisaPath.apk --target "$GITHUB_SHA" --latest --title "PaisaPath $NEXT_PUBLIC_VERSION" --notes "Download PaisaPath.apk below and open it on your Android phone. $note"
       - uses: actions/upload-artifact@v4
         with: { name: PaisaPath-APK, path: releases/ }
       - uses: actions/upload-artifact@v4

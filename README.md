@@ -7,13 +7,12 @@ Your money, on the right path. A personal finance and trip expense app. Works of
     npm run dev        # http://localhost:3000
     npm test
 
-## Get the APK (no Android Studio needed)
-1. Push to `app-android` or `main`.
-2. On GitHub: **Actions → Android APK → latest run → Artifacts → PaisaPath-APK**.
-3. Unzip, copy the APK to your phone, open it and allow "install unknown apps".
+## Get the app
+On your phone, open **https://github.com/farixhere/Paisapath/releases/latest**, download `PaisaPath.apk`,
+open it and allow "install unknown apps". Every push to `app-android` publishes a new version there.
 
-`PaisaPath-debug.apk` is for testing only. Each build signs it with a new key, so updating it means
-uninstalling first, **which erases its data**. Use the release APK for real records.
+Until signing is set up, the download is a debug build. Each build is signed with a new key, so updating it means
+uninstalling first, **which erases its data**. Set up signing before keeping real records.
 
 ## Signing the release APK (once)
 In PowerShell (`keytool` comes with any JDK, for example Temurin 21):

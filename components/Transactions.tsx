@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { TX_CATEGORIES, localDate, money, newId, parseAmount, txCsv, type Tx } from "../lib/data";
 import { saveFile } from "../lib/files";
-import { Empty, Field, Sheet, useApp } from "./ui";
+import { Empty, Field, Icon, Sheet, Tabs, niceDate, useApp } from "./ui";
 
 export function TxForm({ tx, type = "expense", onClose }: { tx?: Tx; type?: "income" | "expense"; onClose: () => void }) {
   const { data, update, toast } = useApp();
@@ -36,11 +36,11 @@ export function TxForm({ tx, type = "expense", onClose }: { tx?: Tx; type?: "inc
 }
 
 export function TxList({ items, onOpen }: { items: Tx[]; onOpen: (t: Tx) => void }) {
-  return <div className="card list">{items.map((t) => (
+  return <div className="rows">{items.map((t) => (
     <button key={t.id} className="item" onClick={() => onOpen(t)}>
-      <span className={`dot ${t.amount > 0 ? "in" : "out"}`}>{t.category.slice(0, 1)}</span>
-      <span className="grow"><b className="clip">{t.name}</b><small>{t.category} · {t.date ?? "No date"}</small></span>
-      <b className={`num ${t.amount > 0 ? "good" : "bad"}`}>{t.amount > 0 ? "+" : "−"}{money(Math.abs(t.amount))}</b>
+      <span className="dot"><Icon name={t.category} /></span>
+      <span className="grow"><b className="clip">{t.name}</b><small>{t.category} · {niceDate(t.date)}</small></span>
+      <b className={`num ${t.amount > 0 ? "good" : ""}`}>{t.amount > 0 ? "+" : "−"}{money(Math.abs(t.amount))}</b>
     </button>
   ))}</div>;
 }
@@ -64,11 +64,11 @@ export function TxDetails({ tx, onClose }: { tx: Tx; onClose: () => void }) {
 
 export function Transactions() {
   const { data, toast } = useApp();
-  const [q, setQ] = useState(""), [type, setType] = useState("all"), [category, setCategory] = useState("all");
+  const [q, setQ] = useState(""), [type, setType] = useState<"All" | "Income" | "Expense">("All"), [category, setCategory] = useState("all");
   const [from, setFrom] = useState(""), [to, setTo] = useState(""), [sort, setSort] = useState("new");
   const [adding, setAdding] = useState(false), [open, setOpen] = useState<Tx | null>(null);
   const list = data.transactions
-    .filter((t) => (type === "all" || (type === "income") === t.amount > 0) && (category === "all" || t.category === category) &&
+    .filter((t) => (type === "All" || (type === "Income") === t.amount > 0) && (category === "all" || t.category === category) &&
       (!from || (!!t.date && t.date >= from)) && (!to || (!!t.date && t.date <= to)) &&
       `${t.name} ${t.category} ${t.note ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => sort === "high" ? Math.abs(b.amount) - Math.abs(a.amount) : sort === "low" ? Math.abs(a.amount) - Math.abs(b.amount)
@@ -76,11 +76,11 @@ export function Transactions() {
   const categories = [...new Set(data.transactions.map((t) => t.category))];
   const exportCsv = () => saveFile("paisapath-transactions.csv", txCsv(list), "text/csv").catch(() => toast("Export failed"));
   return (<>
-    <header className="row between"><h1>Transactions</h1><button className="btn small" onClick={() => setAdding(true)}>+ Add</button></header>
+    <header className="row between"><h1>Transactions</h1><button className="round solid" aria-label="Add transaction" onClick={() => setAdding(true)}><Icon name="plus" /></button></header>
     <input type="search" aria-label="Search transactions" placeholder="Search description, category or note" value={q} onChange={(e) => setQ(e.target.value)} />
-    <details className="card pad"><summary>Filter and sort</summary>
+    <Tabs items={["All", "Income", "Expense"] as const} value={type} onChange={setType} />
+    <details className="filters"><summary>More filters</summary>
       <div className="grid two">
-        <Field label="Type"><select value={type} onChange={(e) => setType(e.target.value)}><option value="all">All</option><option value="income">Income</option><option value="expense">Expense</option></select></Field>
         <Field label="Category"><select value={category} onChange={(e) => setCategory(e.target.value)}><option value="all">All</option>{categories.map((c) => <option key={c}>{c}</option>)}</select></Field>
         <Field label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
@@ -88,7 +88,7 @@ export function Transactions() {
       </div>
     </details>
     <div className="row between"><small className="muted">{list.length} of {data.transactions.length}</small><button className="link" disabled={!list.length} onClick={exportCsv}>Export CSV</button></div>
-    {list.length ? <TxList items={list} onOpen={setOpen} /> : <Empty title="Nothing to show" hint={data.transactions.length ? "Try clearing a filter." : "Add your first income or expense."} />}
+    {list.length ? <TxList items={list} onOpen={setOpen} /> : <Empty title="Nothing to show" hint={data.transactions.length ? "Try clearing a filter." : "Tap + to add one."} />}
     {adding && <TxForm onClose={() => setAdding(false)} />}
     {open && <TxDetails tx={open} onClose={() => setOpen(null)} />}
   </>);

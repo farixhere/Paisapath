@@ -1,32 +1,41 @@
 "use client";
 import { useState } from "react";
-import { byCategory, localDate, money, totals, tripStatus, tripTotals, type Tx } from "../lib/data";
-import { Bar, Donut, Empty, Stat, useApp } from "./ui";
+import { localDate, money, totals, tripStatus, tripTotals, type Tx } from "../lib/data";
+import { Amount, Bar, Empty, Icon, useApp } from "./ui";
 import { TxDetails, TxForm, TxList } from "./Transactions";
 import { budgetRows } from "./Insights";
 
 export function Home() {
   const { data, go } = useApp();
-  const [adding, setAdding] = useState<"income" | "expense" | null>(null), [open, setOpen] = useState<Tx | null>(null);
+  const [adding, setAdding] = useState<"income" | "expense" | null>(null), [open, setOpen] = useState<Tx | null>(null), [hidden, setHidden] = useState(false);
   const month = localDate().slice(0, 7), all = totals(data.transactions), now = totals(data.transactions, month);
-  const alerts = budgetRows(data, month).filter((r) => r.spent >= r.limit * 0.8);
-  const spending = byCategory(data.transactions.filter((t) => t.amount < 0 && t.date?.startsWith(month)).map((t) => ({ category: t.category, amount: -t.amount })));
-  const active = data.trips.filter((t) => tripStatus(t) !== "Completed").slice(0, 3);
+  const alert = budgetRows(data, month).filter((r) => r.spent >= r.limit * 0.8).sort((a, b) => b.spent / b.limit - a.spent / a.limit)[0];
+  const trip = data.trips.find((t) => tripStatus(t) === "Ongoing") ?? data.trips.find((t) => tripStatus(t) !== "Completed");
+  const show = (v: number) => (hidden ? "₹ ••••" : <Amount value={v} />);
+  const recent = [...data.transactions].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, 5);
   return (<>
-    <header><h1>{data.settings.name ? `Hi, ${data.settings.name}` : "Your money"}</h1><p className="muted">Your money, on the right path.</p></header>
-    <section className="hero">
-      <span>Total balance</span><p className="hero-amount num">{money(all.balance)}</p>
-      <div className="grid two"><div><span>Income this month</span><b className="num">{money(now.income)}</b></div><div><span>Spent this month</span><b className="num">{money(now.spent)}</b></div></div>
+    <section className="hero center">
+      <div className="row between">
+        <button className="round glass" aria-label="Profile and settings" onClick={() => go("settings")}>{data.settings.name ? data.settings.name.slice(0, 1).toUpperCase() : <Icon name="user" />}</button>
+        <button className="round glass" aria-label={hidden ? "Show amounts" : "Hide amounts"} onClick={() => setHidden(!hidden)}><Icon name={hidden ? "eyeOff" : "eye"} /></button>
+      </div>
+      <span className="label">Balance</span>
+      <p className="hero-amount num">{show(all.balance)}</p>
+      <span className="chip"><Icon name={now.balance < 0 ? "down" : "up"} />{hidden ? "••••" : `${now.balance < 0 ? "−" : "+"}${money(Math.abs(now.balance))}`} this month</span>
+      <div className="stack-cards">
+        <div><span>Total income</span><b className="num">{show(all.income)}</b></div>
+        <div><span>Total expenses</span><b className="num">{show(all.spent)}</b></div>
+      </div>
     </section>
-    <div className="grid two"><button className="btn ghost" onClick={() => setAdding("expense")}>− Expense</button><button className="btn" onClick={() => setAdding("income")}>+ Income</button></div>
-    {alerts.map((r) => <button key={r.name} className="alert" onClick={() => go("insights")}>{r.spent > r.limit ? `${r.name}: ${money(r.spent - r.limit)} over budget` : `${r.name}: ${Math.floor((r.spent / r.limit) * 100)}% of budget used`}</button>)}
-    <div className="grid two"><Stat label="All-time income" value={all.income} tone="good" /><Stat label="All-time expenses" value={all.spent} tone="bad" /></div>
-    <section className="card pad"><h2>This month’s spending</h2><Donut items={spending} /></section>
-    {active.length > 0 && <section className="card pad stack"><div className="row between"><h2>Trips</h2><button className="link" onClick={() => go("trips")}>See all</button></div>
-      {active.map((t) => { const s = tripTotals(t); return <button key={t.id} className="plain" onClick={() => go(`trips/${t.id}`)}><Bar label={t.name} value={s.collected} max={t.target} note={`${money(s.collected)} of ${money(t.target)}`} /></button>; })}</section>}
-    <div className="row between"><h2>Recent transactions</h2><button className="link" onClick={() => go("transactions")}>See all</button></div>
-    {data.transactions.length ? <TxList items={[...data.transactions].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, 5)} onOpen={setOpen} />
-      : <Empty title="No transactions yet" hint="Add income or an expense to see your balance." />}
+    <div className="actions">
+      <button className="pill" onClick={() => setAdding("income")}><Icon name="down" />Income</button>
+      <button className="round" aria-label="All transactions" onClick={() => go("transactions")}><Icon name="swap" /></button>
+      <button className="pill" onClick={() => setAdding("expense")}><Icon name="up" />Expense</button>
+    </div>
+    {alert && <button className="alert" onClick={() => go("insights")}>{alert.spent > alert.limit ? `${alert.name}: ${money(alert.spent - alert.limit)} over budget` : `${alert.name}: ${Math.floor((alert.spent / alert.limit) * 100)}% of budget used`}</button>}
+    <div className="row between"><h2>Recent Transactions</h2><button className="link muted" onClick={() => go("transactions")}>View All</button></div>
+    {recent.length ? <TxList items={recent} onOpen={setOpen} /> : <Empty title="No transactions yet" hint="Add your first income or expense." />}
+    {trip && <button className="card pad trip" onClick={() => go(`trips/${trip.id}`)}><Bar label={trip.name} value={tripTotals(trip).collected} max={trip.target} note={`${Math.round(tripTotals(trip).progress)}% collected`} /></button>}
     {adding && <TxForm type={adding} onClose={() => setAdding(null)} />}
     {open && <TxDetails tx={open} onClose={() => setOpen(null)} />}
   </>);
