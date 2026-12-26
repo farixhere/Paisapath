@@ -2,7 +2,8 @@
 import { useState, type FormEvent } from "react";
 import { loanTotals, localDate, money, newId, owed, parseAmount, sum, type Loan } from "../lib/data";
 import { shareText } from "../lib/files";
-import { Amount, Coin, Empty, Field, Icon, Sheet, Tabs, niceDate, useApp } from "./ui";
+import { Amount, Empty, Field, Icon, Sheet, Tabs, niceDate, useApp } from "./ui";
+import { Pip } from "./Pip";
 
 const fields = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
 
@@ -59,13 +60,14 @@ function LoanSheet({ loan, onClose }: { loan: Loan; onClose: () => void }) {
     if (!(await ask(`Delete this entry for ${loan.person}?`, "Delete"))) return;
     if (update({ loans: data.loans.filter((l) => l.id !== loan.id) })) { toast("Deleted"); onClose(); }
   }
-  const nudge = () => shareText(`Hi ${loan.person}, a friendly nudge: ${money(t.left)} is still pending from ${niceDate(loan.date)}. No rush… okay, a tiny rush. 🙂`)
+  const nudge = () => shareText(`Hi ${loan.person}, a friendly nudge: ${money(t.left)} is still pending from ${niceDate(loan.date)}. No rush… okay, a tiny rush.`)
     .then((how) => how === "copied" && toast("Reminder copied")).catch(() => toast("Couldn’t share"));
   return (
     <Sheet title={loan.person} onClose={onClose}>
       <p className="muted">{lent ? "You gave" : "You took"} {money(loan.amount)} on {niceDate(loan.date)}{loan.due ? ` · return by ${niceDate(loan.due)}` : ""}{loan.note ? ` · ${loan.note}` : ""}</p>
       <p className="hero-amount num center"><Amount value={t.left} /></p>
       <p className="center muted">{t.settled ? "Settled" : `left · ${money(t.paid)} paid back`}</p>
+      {t.settled && <div className="center"><Pip mood="celebrating" /></div>}
       <div className="track"><i style={{ width: `${Math.min(100, (t.paid / loan.amount) * 100)}%` }} /></div>
       {!t.settled && <form className="stack" onSubmit={part} noValidate>
         <Field label={lent ? "Got some back? Amount (₹)" : "Paid some back? Amount (₹)"}><input name="amount" inputMode="decimal" /></Field>
@@ -90,17 +92,17 @@ export function Lend() {
   return (<>
     <section className="hero center">
       <div className="row between"><h1>Lend & Borrow</h1><button className="round glass" aria-label="New entry" onClick={() => setAdding(true)}><Icon name="plus" /></button></div>
-      <Coin mood={toPay > toGet ? "worried" : "happy"} />
+      <Pip mood={data.loans.some((x) => !loanTotals(x).settled && !!x.due && x.due < today) ? "reminding" : toPay > toGet ? "thinking" : "happy"} />
       <span className="label">You will get back</span>
       <p className="hero-amount num"><Amount value={toGet} /></p>
       <span className="chip">You owe {money(toPay)}</span>
     </section>
     <Tabs items={["To get", "To pay", "Settled"] as const} value={view} onChange={setView} />
-    {!list.length && <Empty title={view === "Settled" ? "Nothing settled yet" : view === "To get" ? "Nobody owes you" : "You owe nobody"} hint={view === "Settled" ? "Paid-back entries land here." : "Tap + when money changes hands."} />}
+    {!list.length && <Empty mood={view === "Settled" ? "reminding" : view === "To get" ? "happy" : "celebrating"} title={view === "Settled" ? "Nothing settled yet" : view === "To get" ? "Nobody owes you" : "You owe nobody"} hint={view === "Settled" ? "Paid-back entries land here." : "Tap + when money changes hands."} />}
     <div className="rows">{list.map((l) => { const t = loanTotals(l), late = !t.settled && !!l.due && l.due < today; return (
       <button key={l.id} className="item" onClick={() => setOpenId(l.id)}>
         <span className="dot avatar">{l.person.slice(0, 1).toUpperCase()}</span>
-        <span className="grow"><b className="clip">{l.person}</b><small className={late ? "bad" : ""}>{late ? `Overdue since ${niceDate(l.due)}` : t.paid && !t.settled ? `${money(t.paid)} of ${money(l.amount)} back` : niceDate(l.date)}</small></span>
+        <span className="grow"><b className="clip">{l.person}</b><small className={late ? "bad late" : ""}>{late && <Icon name="clock" />}{late ? `Overdue since ${niceDate(l.due)}` : t.paid && !t.settled ? `${money(t.paid)} of ${money(l.amount)} back` : niceDate(l.date)}</small></span>
         <b className={`num ${l.direction === "lent" ? "good" : ""}`}>{money(t.settled ? l.amount : t.left)}</b>
       </button>); })}</div>
     <button className="btn" onClick={() => setAdding(true)}>+ Add entry</button>

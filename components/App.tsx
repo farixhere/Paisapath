@@ -5,8 +5,9 @@ import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { KEYS, loadData, parseBackup, type Data } from "../lib/data";
 import { NATIVE_REDIRECT, fetchBackup, finishOAuth, getSession, pushBackup, resetPending } from "../lib/cloud";
 import { decide, fingerprint, type Meta } from "../lib/sync";
-import { AppContext, type Ctx, Coin, Field, Icon, Sheet } from "./ui";
+import { AppContext, type Ctx, Field, Icon, Sheet } from "./ui";
 import { Home } from "./Home";
+import { Pip } from "./Pip";
 import { Transactions } from "./Transactions";
 import { Trips } from "./Trips";
 import { Insights } from "./Insights";
@@ -149,14 +150,14 @@ export default function App({ start = "home" }: { start?: string }) {
   const go = useCallback((path: string) => { location.hash = path; }, []);
   const answer = (ok: boolean) => { question?.done(ok); setQuestion(null); };
 
-  if (!data) return <main className="splash"><img src="/icon.svg" alt="" width={72} height={72} /><p>{warnings[0] ?? "Loading…"}</p></main>;
+  if (!data) return <main className="splash"><Pip mood={warnings[0] ? "thinking" : "neutral"} /><p>{warnings[0] ?? "Loading…"}</p></main>;
   const [page, id] = route.split("/");
   return (
     <AppContext.Provider value={{ data, update, toast: setNote, ask, go, party: () => setConfetti(Date.now()), sync: { user, status, run: sync } }}>
       {!data.settings.onboarded && signingIn ? (
         <main className="auth">
           <button className="round" aria-label="Back" data-back onClick={() => setSigningIn(false)}><Icon name="back" /></button>
-          <div className="stack center"><Coin /><h1>Save your progress</h1><p className="muted">An account backs up your money records and brings them to a new phone.</p></div>
+          <div className="stack center"><Pip mood="happy" /><h1>Save your progress</h1><p className="muted">An account backs up your money records and brings them to a new phone.</p></div>
           <AuthForm onDone={finishWelcome} />
           <button className="link muted" onClick={finishWelcome}>Use without an account</button>
           <p className="muted small center">You can sign in later from Settings.</p>
@@ -164,7 +165,8 @@ export default function App({ start = "home" }: { start?: string }) {
       ) : !data.settings.onboarded ? (
         <main className="welcome">
           <h1>Your money,<br />on the right path.</h1>
-          <div className="art" aria-hidden="true"><i /><i /><div><img src="/icon.svg" alt="" width={44} height={44} /><Coin /><span>PaisaPath</span></div></div>
+          <div className="art" aria-hidden="true"><i /><i /><div><img src="/icon.svg" alt="" width={44} height={44} /><span>PaisaPath</span></div></div>
+          <Pip mood="neutral" size="lg" />
           <p>Spending, trips and who owes you. Works offline.</p>
           <button className="start-btn" onClick={() => (getSession() ? finishWelcome() : setSigningIn(true))}><span>Get started</span><i><Icon name="next" /></i></button>
         </main>
@@ -185,8 +187,9 @@ export default function App({ start = "home" }: { start?: string }) {
           <div className="row"><button className="btn ghost" onClick={() => answer(false)}>{question.cancel}</button><button className="btn danger" disabled={!!question.word && typed !== question.word} onClick={() => answer(true)}>{question.action}</button></div>
         </Sheet>
       )}
+      {confetti > 0 && <div key={`cheer${confetti}`} className="cheer" aria-hidden="true"><Pip mood="celebrating" size="lg" still /></div>}
       {confetti > 0 && <div key={confetti} className="confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ left: `${(i * 41) % 100}%`, animationDelay: `${(i % 6) * 0.08}s` }} />)}</div>}
-      <div className="toast" role="status">{note}</div>
+      <div className="toast" role="status">{note && <><Icon name={/couldn|failed|can’t|changed\. Tap|wrong|invalid/i.test(note) ? "bell" : "check"} />{note}</>}</div>
     </AppContext.Provider>
   );
 }

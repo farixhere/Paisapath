@@ -3,6 +3,7 @@ import { useRef, type ChangeEvent } from "react";
 import { emptyData, localDate, makeBackup, parseBackup, txCsv, tripCsv, type Settings as Prefs } from "../lib/data";
 import { saveFile } from "../lib/files";
 import { Field, Icon, useApp } from "./ui";
+import { Pip } from "./Pip";
 import { Account } from "./Account";
 
 const recovery = () => Object.fromEntries(Object.keys(localStorage).filter((k) => k.includes("-recovery-")).map((k) => [k, localStorage.getItem(k)!]));
@@ -56,6 +57,7 @@ export function Settings() {
       <b>PaisaPath</b>
       <span className="muted small">Version {process.env.NEXT_PUBLIC_VERSION || "dev"}</span>
       <p>Designed and built by <b>Faris</b></p>
+      <Pip mood="happy" size="sm" />
       <a href="https://github.com/farixhere" target="_blank" rel="noreferrer">github.com/farixhere</a>
     </section>
   </>);

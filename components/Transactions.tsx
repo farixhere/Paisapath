@@ -88,7 +88,7 @@ export function Transactions() {
       </div>
     </details>
     <div className="row between"><small className="muted">{list.length} of {data.transactions.length}</small><button className="link" disabled={!list.length} onClick={exportCsv}>Export CSV</button></div>
-    {list.length ? <TxList items={list} onOpen={setOpen} /> : <Empty title="Nothing to show" hint={data.transactions.length ? "Try clearing a filter." : "Tap + to add one."} />}
+    {list.length ? <TxList items={list} onOpen={setOpen} /> : <Empty mood={data.transactions.length ? "thinking" : "neutral"} title="Nothing to show" hint={data.transactions.length ? "Try clearing a filter." : "Tap + to add one."} />}
     {adding && <TxForm onClose={() => setAdding(false)} />}
     {open && <TxDetails tx={open} onClose={() => setOpen(null)} />}
   </>);

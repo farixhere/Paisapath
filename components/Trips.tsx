@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { TRIP_CATEGORIES, byCategory, lastMonths, localDate, money, newId, parseAmount, sum, tripCsv, tripStatus, tripTotals, type Trip } from "../lib/data";
 import { saveFile } from "../lib/files";
 import { Amount, Bar, Columns, Donut, Empty, Field, Icon, Sheet, Tabs, niceDate, useApp } from "./ui";
+import { PipSays } from "./Pip";
 import { monthName } from "./Insights";
 
 const form = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
@@ -86,6 +87,7 @@ function TripDetail({ trip }: { trip: Trip }) {
       <button className="pill" onClick={() => open("expense")}><Icon name="up" />Expense</button>
     </div>
     <section className="card pad"><Bar label={`Target ${money(trip.target)}`} value={s.collected} max={trip.target} note={`${Math.round(s.progress)}%`} /><p className="muted small">Pending contributions: <b className="num">{money(s.pending)}</b></p></section>
+    {s.progress >= 100 && <PipSays mood="celebrating" title="Target reached">The whole amount is collected. Enjoy the trip.</PipSays>}
     <Tabs items={["People", "Payments", "Expenses"] as const} value={tab} onChange={setTab} />
 
     {tab === "People" && <section className="card pad stack"><div className="row between"><h2>Contributors</h2><button className="link" onClick={() => open("person")}>+ Add</button></div>
@@ -93,12 +95,12 @@ function TripDetail({ trip }: { trip: Trip }) {
       {s.people.map((p) => <Bar key={p.id} label={p.name} value={p.paid} max={p.expected} note={p.due ? `${money(p.paid)} paid · ${money(p.due)} due` : `${money(p.paid)} paid`} />)}
     </section>}
     {tab === "Payments" && <section className="rows">
-      {!trip.payments.length && <Empty title="No payments yet" hint={trip.contributors.length ? "Tap Payment to record one." : "Add a contributor first."} />}
+      {!trip.payments.length && <Empty mood="reminding" title="No payments yet" hint={trip.contributors.length ? "Tap Payment to record one." : "Add a contributor first."} />}
       {trip.payments.map((p) => <div key={p.id} className="item"><span className="dot"><Icon name="Income" /></span><span className="grow"><b className="clip">{who(p.contributorId)}</b><small>{niceDate(p.date)}</small></span><b className="num good">+{money(p.amount)}</b><button className="link bad" onClick={() => remove("payments", p.id, `the ${money(p.amount)} payment from ${who(p.contributorId)}`)}>Delete</button></div>)}
     </section>}
     {tab === "Expenses" && <>
       <section className="rows">
-        {!trip.expenses.length && <Empty title="No expenses yet" hint="Tap Expense to add one." />}
+        {!trip.expenses.length && <Empty mood="happy" title="No expenses yet" hint="Tap Expense to add one." />}
         {trip.expenses.map((x) => <div key={x.id} className="item"><span className="dot"><Icon name={x.category} /></span><span className="grow"><b className="clip">{x.title}</b><small>{x.category} · {niceDate(x.date)}</small></span><b className="num">−{money(x.amount)}</b><button className="link bad" onClick={() => remove("expenses", x.id, `“${x.title}”`)}>Delete</button></div>)}
       </section>
       {trip.expenses.length > 0 && <section className="card pad"><h2>By category</h2><Donut items={byCategory(trip.expenses)} /></section>}
@@ -142,7 +144,7 @@ export function Trips({ id }: { id?: string }) {
       {view === "Trips" && <>
         <input type="search" aria-label="Search trips" placeholder="Search trips" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="chips">{["All", "Planned", "Ongoing", "Completed", "Dates not set"].map((x) => <button key={x} aria-pressed={status === x} onClick={() => setStatus(x)}>{x}</button>)}</div>
-        {!list.length && <Empty title="No matching trips" hint="Try another name or status." />}
+        {!list.length && <Empty mood="thinking" title="No matching trips" hint="Try another name or status." />}
         {list.map((t) => { const s = tripTotals(t); return (
           <button key={t.id} className="card pad stack trip" onClick={() => go(`trips/${t.id}`)}>
             <span className="row between"><b className="clip">{t.name}</b><span className="tag">{tripStatus(t)}</span></span>

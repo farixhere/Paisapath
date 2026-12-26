@@ -115,16 +115,23 @@ dl div { display:flex; justify-content:space-between; gap:1rem; padding:.55rem 0
 .art > i,.art > div { position:absolute; inset:0; border-radius:22px; }
 .art > i { background:rgb(255 255 255/.12); transform:translateY(-26px) scale(.84); } .art > i + i { background:rgb(255 255 255/.2); transform:translateY(-13px) scale(.92); }
 .art > div { background:linear-gradient(135deg,#0f2a20,#04140e); box-shadow:0 24px 50px rgb(0 0 0/.4); transform:rotate(-4deg); display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; padding:1.1rem; }
-.art .coin { position:absolute; right:1rem; top:1rem; width:84px; height:84px; }
 .start-btn { display:flex; align-items:center; gap:.6rem; width:100%; max-width:380px; background:none; border:0; padding:0; font-weight:600; }
 .start-btn span { flex:1; background:#fff; color:#06150f; border-radius:99px; padding:1rem; } .start-btn i { width:54px; height:54px; border-radius:50%; background:#fff; color:#06150f; display:grid; place-items:center; }
 .toast { position:fixed; z-index:3; left:1rem; right:1rem; bottom:calc(5.5rem + var(--bottom)); max-width:420px; margin:0 auto; background:var(--ink); color:var(--bg); border-radius:99px; padding:.75rem 1rem; text-align:center; font-size:.9rem; } .toast:empty { display:none; }
 
 /* playful layer */
-.coin { width:64px; height:64px; flex:none; animation:bob 3s ease-in-out infinite; }
-.empty .coin { display:block; margin:0 auto .6rem; }
-@keyframes bob { 50% { transform:translateY(-5px) rotate(5deg); } }
-.buddy { display:flex; align-items:center; gap:.8rem; } .buddy .coin { width:52px; height:52px; }
+.pip { flex:none; max-width:100%; height:auto; object-fit:contain; user-select:none; filter:drop-shadow(0 8px 8px rgb(0 0 0/.16)); animation:bob 3.6s ease-in-out infinite; }
+.pip.still { animation:none; }
+.empty .pip { display:block; margin:0 auto .5rem; }
+@keyframes bob { 50% { transform:translateY(-5px) rotate(2deg); } }
+.buddy:active .pip,.empty:active .pip { animation:wiggle .5s ease; }
+@keyframes wiggle { 25% { transform:rotate(-7deg); } 75% { transform:rotate(7deg); } }
+.cheer { position:fixed; inset:0; z-index:4; display:grid; place-items:center; pointer-events:none; animation:cheer 2s ease forwards; }
+@keyframes cheer { 0% { opacity:0; transform:scale(.5); } 15% { opacity:1; transform:scale(1.08); } 25%,80% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:translateY(-30px); visibility:hidden; } }
+@media (prefers-reduced-motion:reduce) { .pip,.buddy:active .pip,.empty:active .pip { animation:none; } .cheer { display:none; } }
+.buddy { display:flex; align-items:center; gap:.6rem; }
+.buddy p b { display:block; font-weight:600; } .late .icon { width:12px; height:12px; margin-right:.25rem; vertical-align:-2px; }
+.alert .icon { width:16px; height:16px; margin-right:.5rem; vertical-align:-3px; } .toast .icon { width:18px; height:18px; margin-right:.5rem; vertical-align:-4px; }
 .buddy p { position:relative; flex:1; margin:0; background:var(--soft); border-radius:20px 20px 20px 6px; padding:.75rem 1rem; font-size:.9rem; font-weight:500; }
 button.tile { border:0; text-align:left; color:#0c1512; } button.tile span { color:rgb(12 21 18/.65); } button.tile b { font-size:clamp(1rem,5vw,1.3rem); }
 .tile.lime { background:#d9fb7a; } .tile.peach { background:#ffd9c2; }
@@ -138,7 +145,7 @@ button { transition:transform .15s cubic-bezier(.3,1.8,.5,1); } button:active:no
 
 /* sign in */
 .auth { min-height:100dvh; max-width:440px; margin:0 auto; padding:calc(var(--top) + 1rem) 1.4rem calc(var(--bottom) + 1.5rem); display:flex; flex-direction:column; gap:1rem; animation:in .2s ease-out; }
-.auth > .round { align-self:flex-start; } .auth .coin { align-self:center; }
+.auth > .round { align-self:flex-start; } .auth .pip { align-self:center; }
 .btn.outline { background:var(--card); color:var(--ink); border:1px solid var(--muted); }
 .or { display:flex; align-items:center; gap:.75rem; color:var(--muted); font-size:.8rem; } .or::before,.or::after { content:""; flex:1; border-top:1px solid var(--line); }
 .password { position:relative; } .password input { padding-right:3rem; } .password button { position:absolute; right:4px; bottom:3px; width:40px; height:40px; border:0; background:none; display:grid; place-items:center; color:var(--muted); }
