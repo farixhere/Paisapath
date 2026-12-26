@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { App as NativeApp } from "@capacitor/app";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { KEYS, loadData, parseBackup, type Data } from "../lib/data";
-import { NATIVE_REDIRECT, fetchBackup, finishOAuth, getSession, pushBackup } from "../lib/cloud";
+import { NATIVE_REDIRECT, fetchBackup, finishOAuth, getSession, pushBackup, resetPending } from "../lib/cloud";
 import { decide, fingerprint, type Meta } from "../lib/sync";
 import { AppContext, type Ctx, Coin, Field, Icon, Sheet } from "./ui";
 import { Home } from "./Home";
@@ -12,6 +12,7 @@ import { Trips } from "./Trips";
 import { Insights } from "./Insights";
 import { Settings } from "./Settings";
 import { Lend } from "./Lend";
+import { AuthForm, NewPassword } from "./Account";
 
 const NAV = [["home", "Home", "home"], ["transactions", "Money", "swap"], ["lend", "Lend and borrow", "lend"], ["trips", "Trips", "trips"], ["insights", "Insights", "pie"]];
 type Question = { text: string; action: string; cancel: string; word?: string; done: (ok: boolean) => void };
@@ -24,6 +25,7 @@ export default function App({ start = "home" }: { start?: string }) {
   const current = useRef<Data | null>(null);
   const [user, setUser] = useState(""), [status, setStatus] = useState(""), [confetti, setConfetti] = useState(0);
   const syncing = useRef(false);
+  const [signingIn, setSigningIn] = useState(false), [newPassword, setNewPassword] = useState(false);
 
   // localStorage and the URL hash only exist in the browser, so they are read after the first render.
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -45,6 +47,7 @@ export default function App({ start = "home" }: { start?: string }) {
     const handle = NativeApp.addListener("backButton", () => {
       const close = [...document.querySelectorAll<HTMLButtonElement>("dialog[open] [data-close]")].pop();
       if (close) close.click();
+      else if (document.querySelector<HTMLButtonElement>("[data-back]")) document.querySelector<HTMLButtonElement>("[data-back]")!.click();
       else if (location.hash && location.hash !== "#home") history.back();
       else NativeApp.exitApp();
     });
@@ -111,10 +114,19 @@ export default function App({ start = "home" }: { start?: string }) {
   }, [update]);
 
   const ready = !!data;
+  const finishWelcome = useCallback(() => {
+    const s = current.current?.settings;
+    if (s && !s.onboarded) update({ settings: { ...s, onboarded: true } });
+    sync();
+  }, [update, sync]);
   // Finish a Google sign-in, then sync.
   useEffect(() => {
     if (!ready) return;
-    const done = (url: string) => finishOAuth(url).then(() => sync()).catch((e) => setNote((e as Error).message));
+    const done = (url: string) => finishOAuth(url).then((session) => {
+      if (!session) return sync();
+      if (resetPending()) setNewPassword(true);
+      finishWelcome();
+    }).catch((e) => setNote((e as Error).message));
     if (!Capacitor.isNativePlatform()) {
       const url = location.href;
       if (location.search.includes("code=")) history.replaceState(null, "", location.pathname + location.hash);
@@ -124,7 +136,7 @@ export default function App({ start = "home" }: { start?: string }) {
     NativeApp.getLaunchUrl().then((l) => done(l?.url?.startsWith(NATIVE_REDIRECT) ? l.url : NATIVE_REDIRECT));
     const handle = NativeApp.addListener("appUrlOpen", (e) => { if (e.url.startsWith(NATIVE_REDIRECT)) done(e.url); });
     return () => { handle.then((h) => h.remove()); };
-  }, [ready, sync]);
+  }, [ready, sync, finishWelcome]);
   // Back up a few seconds after any change.
   useEffect(() => {
     if (!user || !data) return;
@@ -141,12 +153,20 @@ export default function App({ start = "home" }: { start?: string }) {
   const [page, id] = route.split("/");
   return (
     <AppContext.Provider value={{ data, update, toast: setNote, ask, go, party: () => setConfetti(Date.now()), sync: { user, status, run: sync } }}>
-      {!data.settings.onboarded ? (
+      {!data.settings.onboarded && signingIn ? (
+        <main className="auth">
+          <button className="round" aria-label="Back" data-back onClick={() => setSigningIn(false)}><Icon name="back" /></button>
+          <div className="stack center"><Coin /><h1>Save your progress</h1><p className="muted">An account backs up your money records and brings them to a new phone.</p></div>
+          <AuthForm onDone={finishWelcome} />
+          <button className="link muted" onClick={finishWelcome}>Use without an account</button>
+          <p className="muted small center">You can sign in later from Settings.</p>
+        </main>
+      ) : !data.settings.onboarded ? (
         <main className="welcome">
           <h1>Your money,<br />on the right path.</h1>
           <div className="art" aria-hidden="true"><i /><i /><div><img src="/icon.svg" alt="" width={44} height={44} /><Coin /><span>PaisaPath</span></div></div>
           <p>Spending, trips and who owes you. Works offline.</p>
-          <button className="start-btn" onClick={() => update({ settings: { ...data.settings, onboarded: true } })}><span>Get started</span><i><Icon name="next" /></i></button>
+          <button className="start-btn" onClick={() => (getSession() ? finishWelcome() : setSigningIn(true))}><span>Get started</span><i><Icon name="next" /></i></button>
         </main>
       ) : (<>
         <nav aria-label="Main"><strong><img src="/icon.svg" alt="" width={32} height={32} />PaisaPath</strong>
@@ -157,6 +177,7 @@ export default function App({ start = "home" }: { start?: string }) {
           {page === "transactions" ? <Transactions /> : page === "trips" ? <Trips id={id} /> : page === "lend" ? <Lend /> : page === "insights" ? <Insights /> : page === "settings" ? <Settings /> : <Home />}
         </main>
       </>)}
+      {newPassword && <NewPassword onClose={() => setNewPassword(false)} />}
       {question && (
         <Sheet title="Please confirm" onClose={() => answer(false)}>
           <p>{question.text}</p>

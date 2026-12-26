@@ -46,7 +46,7 @@ turn on Google (below) or add an SMTP sender in Supabase under Authentication �
 1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → **Web application**.
    Authorised redirect URI: `https://oatniftdutgydpnowpig.supabase.co/auth/v1/callback`
 2. Supabase → Authentication → Sign In / Providers → Google: paste the client ID and secret, enable.
-3. Supabase → Authentication → URL Configuration → Redirect URLs: add `com.farixhere.paisapath://login`
+3. Supabase → Authentication → URL Configuration → Redirect URLs: add `com.farixhere.paisapath://login` (also needed for "Forgot password")
 4. On the Google consent screen, publish the app (or add your testers).
 
 ## Layout

@@ -5,7 +5,7 @@ import { Capacitor } from "@capacitor/core";
 const URL_BASE = "https://oatniftdutgydpnowpig.supabase.co";
 const KEY = "sb_publishable_QPTycrveZrmo8OmeV0eV3w_7jjkNQ74";
 export const NATIVE_REDIRECT = "com.farixhere.paisapath://login";
-const SESSION = "paisapath-session", VERIFIER = "paisapath-verifier";
+const SESSION = "paisapath-session", RESET = "paisapath-reset", VERIFIER = "paisapath-verifier";
 
 export type Session = { access_token: string; refresh_token: string; expires_at: number; user: { id: string; email?: string } };
 
@@ -53,14 +53,31 @@ export async function providers() {
   try { return (await call("/auth/v1/settings")).external as Record<string, boolean>; } catch { return {}; }
 }
 
-export async function startOAuth(provider: string) {
+async function pkce() {
   const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
   localStorage.setItem(VERIFIER, verifier);
-  const challenge = b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+}
+
+export async function startOAuth(provider: string) {
+  localStorage.removeItem(RESET);
+  const challenge = await pkce();
   // On Android this opens the phone's browser, which Google requires.
   location.href = `${URL_BASE}/auth/v1/authorize?provider=${provider}&redirect_to=${encodeURIComponent(redirect())}&code_challenge=${challenge}&code_challenge_method=s256`;
 }
+
+export async function sendReset(email: string) {
+  const challenge = await pkce();
+  await call(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirect())}`, { method: "POST", body: JSON.stringify({ email, code_challenge: challenge, code_challenge_method: "s256" }) });
+  localStorage.setItem(RESET, "1");
+}
+export const resetPending = () => localStorage.getItem(RESET) === "1";
+export async function setPassword(password: string) {
+  await call("/auth/v1/user", { method: "PUT", body: JSON.stringify({ password }) }, await token());
+  localStorage.removeItem(RESET);
+}
+export const cancelReset = () => localStorage.removeItem(RESET);
 
 export async function finishOAuth(url: string) {
   const code = new URL(url).searchParams.get("code"), verifier = localStorage.getItem(VERIFIER);
