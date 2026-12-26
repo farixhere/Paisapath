@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { cancelReset, getSession, providers, sendReset, setPassword, signIn, signOut, signUp, startOAuth } from "../lib/cloud";
+import { cancelReset, deleteAccount, getSession, providers, sendReset, setPassword, signIn, signOut, signUp, startOAuth } from "../lib/cloud";
 import { Field, Icon, Sheet, useApp } from "./ui";
 
 const validEmail = (e: string) => /^\S+@\S+\.\S+$/.test(e);
@@ -80,19 +80,28 @@ export function NewPassword({ onClose }: { onClose: () => void }) {
   );
 }
 
+export const PRIVACY_URL = "https://github.com/farixhere/Paisapath/blob/app-android/PRIVACY.md";
+
 export function Account() {
-  const { sync, toast } = useApp();
+  const { sync, toast, ask } = useApp();
+  const remove = async () => {
+    if (!(await ask("Delete your account and its cloud backup for good? Records on this phone stay.", "Delete account", "DELETE"))) return;
+    try { await deleteAccount(); sync.run(); toast("Account deleted"); }
+    catch (e) { toast(`Couldn’t delete the account. ${(e as Error).message}`); }
+  };
   if (sync.user) return (
     <section className="card pad stack">
       <div className="row"><span className="dot"><Icon name="user" /></span><span className="grow"><b className="clip">{getSession()?.user.email ?? "Signed in"}</b><small className="muted" role="status">{sync.status}</small></span></div>
       <button className="btn" onClick={() => sync.run()}>Sync now</button>
       <button className="btn ghost" onClick={async () => { await signOut(); sync.run(); toast("Signed out. Your data is still on this phone."); }}>Sign out</button>
+      <button className="link bad" onClick={remove}>Delete account</button>
     </section>
   );
   return (
     <section className="card pad stack">
       <p className="muted">Optional. Sign in to back up your data and get it back on a new phone.</p>
       <AuthForm onDone={() => sync.run()} />
+      <a className="link muted small center" href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a>
     </section>
   );
 }

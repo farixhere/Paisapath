@@ -31,7 +31,7 @@ jobs:
           exit ${status:-0}
         continue-on-error: true
       - run: npx cap add android && npx cap sync android && node scripts/android-setup.mjs
-      - run: ./gradlew assembleDebug assembleRelease
+      - run: ./gradlew assembleDebug assembleRelease bundleRelease
         working-directory: android
       - name: Collect and sign APKs
         run: |
@@ -43,6 +43,9 @@ jobs:
             "$tools/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
             "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --out releases/PaisaPath-release.apk "$RUNNER_TEMP/aligned.apk"
             "$tools/apksigner" verify releases/PaisaPath-release.apk
+            mkdir play
+            jarsigner -keystore "$RUNNER_TEMP/release.jks" -storepass:env KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 -signedjar play/PaisaPath-play.aab android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+            jarsigner -verify play/PaisaPath-play.aab
             rm -f releases/*.idsig "$RUNNER_TEMP/release.jks"
           else
             echo "::warning::No signing secrets yet, so only the debug APK was built. See README."
@@ -58,8 +61,16 @@ jobs:
             apk=releases/PaisaPath-debug.apk; note="Test build. Back up your data, uninstall the old PaisaPath, then install this one. Restore from Settings."
           fi
           cp "$apk" PaisaPath.apk
+          # Re-running a build (for example after adding the signing secrets) replaces its download.
+          if gh release view "v$NEXT_PUBLIC_VERSION" >/dev/null 2>&1; then
+            gh release upload "v$NEXT_PUBLIC_VERSION" PaisaPath.apk --clobber
+            gh release edit "v$NEXT_PUBLIC_VERSION" --latest --notes "Download PaisaPath.apk below and open it on your Android phone. $note"
+            exit 0
+          fi
           gh release create "v$NEXT_PUBLIC_VERSION" PaisaPath.apk --target "$GITHUB_SHA" --latest --title "PaisaPath $NEXT_PUBLIC_VERSION" --notes "Download PaisaPath.apk below and open it on your Android phone. $note"
       - uses: actions/upload-artifact@v4
-        with: { name: PaisaPath-APK, path: releases/ }
+        with: { name: PaisaPath-APK, path: releases/, overwrite: true }
       - uses: actions/upload-artifact@v4
-        with: { name: android-project, path: android/, include-hidden-files: false }
+        with: { name: PaisaPath-Play-bundle, path: play/, if-no-files-found: ignore, overwrite: true }
+      - uses: actions/upload-artifact@v4
+        with: { name: android-project, path: android/, include-hidden-files: false, overwrite: true }

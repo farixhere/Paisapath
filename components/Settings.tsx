@@ -4,7 +4,7 @@ import { emptyData, localDate, makeBackup, parseBackup, txCsv, tripCsv, type Set
 import { saveFile } from "../lib/files";
 import { Field, Icon, useApp } from "./ui";
 import { Pip } from "./Pip";
-import { Account } from "./Account";
+import { Account, PRIVACY_URL } from "./Account";
 
 const recovery = () => Object.fromEntries(Object.keys(localStorage).filter((k) => k.includes("-recovery-")).map((k) => [k, localStorage.getItem(k)!]));
 
@@ -59,6 +59,7 @@ export function Settings() {
       <p>Designed and built by <b>Faris</b></p>
       <Pip mood="happy" size="sm" />
       <a href="https://github.com/farixhere" target="_blank" rel="noreferrer">github.com/farixhere</a>
+      <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a>
     </section>
   </>);
 }

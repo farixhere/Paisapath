@@ -15,13 +15,10 @@ Until signing is set up, the download is a debug build. Each build is signed wit
 uninstalling first, **which erases its data**. Set up signing before keeping real records.
 
 ## Signing the release APK (once)
-In PowerShell (`keytool` comes with any JDK, for example Temurin 21):
-
-    keytool -genkeypair -v -keystore $HOME\paisapath.jks -alias paisapath -keyalg RSA -keysize 2048 -validity 10000
-    [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\paisapath.jks")) | Set-Clipboard
-
-On GitHub: **Settings → Secrets and variables → Actions**, add `KEYSTORE_BASE64` (paste) and
-`KEYSTORE_PASSWORD`. Then run the workflow again. Keep the `.jks` file and password safe and out of Git.
+Add two repository secrets under **Settings → Secrets and variables → Actions**: `KEYSTORE_BASE64` (the
+keystore, base64 encoded) and `KEYSTORE_PASSWORD`. The key alias is `paisapath`. Then open the newest run under
+**Actions** and choose **Re-run all jobs**. The signed APK replaces that release, and the signed Google Play
+bundle appears as the `PaisaPath-Play-bundle` artifact. Keep the keystore and password backed up and out of Git.
 If you lose them, you cannot update the installed app.
 
 ## Build locally instead (needs Android Studio and JDK 21)
@@ -40,7 +37,10 @@ Sign-in is optional and uses the Supabase project `PaisaPath`. Each account can 
 own row in `public.backups` (row level security).
 
 **Email sign-up** works out of the box only for your Supabase team's email address. For everyone else,
-turn on Google (below) or add an SMTP sender in Supabase under Authentication → Emails.
+turn on Google (below) or add your own sender. A free option is Gmail:
+1. Turn on 2-Step Verification, then create an app password at https://myaccount.google.com/apppasswords
+2. Supabase → Authentication → Emails → SMTP Settings → enable custom SMTP: host `smtp.gmail.com`, port `465`,
+   username and sender address = your Gmail, password = the app password, sender name `PaisaPath`.
 
 **Google sign-in** (once, free). The button appears in the app by itself, no rebuild needed.
 1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → **Web application**.
@@ -48,6 +48,9 @@ turn on Google (below) or add an SMTP sender in Supabase under Authentication �
 2. Supabase → Authentication → Sign In / Providers → Google: paste the client ID and secret, enable.
 3. Supabase → Authentication → URL Configuration → Redirect URLs: add `com.farixhere.paisapath://login` (also needed for "Forgot password")
 4. On the Google consent screen, publish the app (or add your testers).
+
+## Privacy and store release
+[Privacy policy](PRIVACY.md) · [Google Play checklist](store/PLAY.md)
 
 ## Layout
 - `lib/data.ts` storage, validation, calculations, CSV

@@ -122,3 +122,10 @@ export async function pushBackup(data: unknown, seen: string | null): Promise<st
     throw e;
   }
 }
+
+// Removes the sign-in and its cloud backup for good. Records on this phone are not touched.
+export async function deleteAccount() {
+  await call("/rest/v1/rpc/delete_my_account", { method: "POST", body: "{}" }, await token());
+  localStorage.removeItem(SESSION);
+  localStorage.removeItem("paisapath-sync");
+}
