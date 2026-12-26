@@ -16,6 +16,15 @@ for (const dir of readdirSync(res)) {
 writeFileSync(join(res, "values/ic_launcher_background.xml"),
   '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0A5C40</color>\n</resources>\n');
 
+// Lets Google sign-in come back from the browser into the app.
+const manifest = "android/app/src/main/AndroidManifest.xml";
+const xml = readFileSync(manifest, "utf8");
+if (!xml.includes('android:scheme="com.farixhere.paisapath"')) {
+  const filter = '<intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="com.farixhere.paisapath" />\n            </intent-filter>\n        </activity>';
+  if (!xml.includes("</activity>")) throw new Error("MainActivity not found in the manifest.");
+  writeFileSync(manifest, xml.replace("</activity>", filter));
+}
+
 const gradle = "android/app/build.gradle";
 const code = Number(process.env.GITHUB_RUN_NUMBER || 1);
 writeFileSync(gradle, readFileSync(gradle, "utf8").replace(/versionCode \d+/, `versionCode ${code}`).replace(/versionName "[^"]*"/, `versionName "1.0.${code}"`));

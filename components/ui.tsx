@@ -7,6 +7,8 @@ export type Ctx = {
   data: Data;
   update: (patch: Partial<Data>) => boolean;
   toast: (text: string) => void;
+  party: () => void;
+  sync: { user: string; status: string; run: () => Promise<void> };
   ask: (text: string, action?: string, word?: string) => Promise<boolean>;
   go: (path: string) => void;
 };
@@ -31,6 +33,7 @@ const ICONS: Record<string, string> = {
   Food: "M6 3v7a2 2 0 004 0V3M8 12v9M17 3c-2 1-3 4-3 8h3v10", Travel: "M6 4h12v12H6zM6 10h12M9 20l1-4M15 20l-1-4", Transport: "M6 4h12v12H6zM6 10h12M9 20l1-4M15 20l-1-4",
   Education: "M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5", Shopping: "M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2", Accommodation: "M3 18V6M3 14h18v4M7 11h5v3M12 11h6a3 3 0 013 3",
   Tickets: "M3 7h18v4a2 2 0 000 4v3H3v-3a2 2 0 000-4zM14 7v11", Income: "M12 4v12M7 11l5 5 5-5M5 20h14", Other: "M6 12h.010M12 12h.010M18 12h.010",
+  lend: "M7 7h11l-3-3M17 17H6l3 3M12 9.5a2.500 2.500 0 100 5 2.500 2.500 0 000-5z",
   user: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c1-4 5-6 8-6s7 2 8 6", sun: "M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M19 5l-1.500 1.500M6.500 17.500L5 19",
 };
 export const Icon = ({ name }: { name: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name] ?? ICONS.Other} /></svg>;
@@ -62,8 +65,20 @@ export function Bubbles({ items }: { items: { name: string; total: number }[] })
   );
 }
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>;
+// Paisa, the coin who has opinions about your money.
+export function Coin({ mood = "happy" }: { mood?: "happy" | "worried" | "sleepy" }) {
+  const mouth = { happy: "M22 40q10 10 20 0", worried: "M23 45q9-8 18 0", sleepy: "M26 43h12" }[mood];
+  return (
+    <svg className="coin" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="29" fill="#ffd45c" stroke="#e59f16" strokeWidth="4" />
+      <circle cx="32" cy="32" r="22" fill="none" stroke="#fff1b8" strokeWidth="2" />
+      {mood === "sleepy" ? <path d="M19 28h8M37 28h8" stroke="#3b2a05" strokeWidth="3" strokeLinecap="round" /> : <><circle cx="23" cy="27" r="3.5" fill="#3b2a05" /><circle cx="41" cy="27" r="3.5" fill="#3b2a05" /></>}
+      <path d={mouth} fill="none" stroke="#3b2a05" strokeWidth="3.500" strokeLinecap="round" />
+    </svg>
+  );
+}
 export const Empty = ({ title, hint, children }: { title: string; hint: string; children?: ReactNode }) => (
-  <div className="card empty"><strong>{title}</strong><p>{hint}</p>{children}</div>
+  <div className="card empty"><Coin mood="sleepy" /><strong>{title}</strong><p>{hint}</p>{children}</div>
 );
 export function Bar({ label, value, max, note, tone = "" }: { label: string; value: number; max: number; note?: string; tone?: string }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;

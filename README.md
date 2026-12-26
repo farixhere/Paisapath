@@ -35,7 +35,22 @@ The APK appears in `android\app\build\outputs\apk\debug\`.
 Run `copy(JSON.stringify(localStorage))` in the browser console, save it as a `.txt` file, send it to
 your phone, then use **Settings → Restore from file**.
 
+## Accounts and cloud backup
+Sign-in is optional and uses the Supabase project `PaisaPath`. Each account can read and write only its
+own row in `public.backups` (row level security).
+
+**Email sign-up** works out of the box only for your Supabase team's email address. For everyone else,
+turn on Google (below) or add an SMTP sender in Supabase under Authentication → Emails.
+
+**Google sign-in** (once, free). The button appears in the app by itself, no rebuild needed.
+1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → **Web application**.
+   Authorised redirect URI: `https://oatniftdutgydpnowpig.supabase.co/auth/v1/callback`
+2. Supabase → Authentication → Sign In / Providers → Google: paste the client ID and secret, enable.
+3. Supabase → Authentication → URL Configuration → Redirect URLs: add `com.farixhere.paisapath://login`
+4. On the Google consent screen, publish the app (or add your testers).
+
 ## Layout
-- `lib/data.ts` storage, validation, calculations, CSV (tested in `lib/data.test.ts`)
+- `lib/data.ts` storage, validation, calculations, CSV
+- `lib/cloud.ts` accounts and backup, `lib/sync.ts` rules that protect against overwrites
 - `components/` screens; `app/globals.css` design system
 - `.github/workflows/android.yml` APK build

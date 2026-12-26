@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { localDate, money, totals, tripStatus, tripTotals, type Tx } from "../lib/data";
-import { Amount, Bar, Empty, Icon, useApp } from "./ui";
+import { localDate, money, owed, totals, tripStatus, tripTotals, type Tx } from "../lib/data";
+import { Amount, Bar, Coin, Empty, Icon, useApp } from "./ui";
 import { TxDetails, TxForm, TxList } from "./Transactions";
 import { budgetRows } from "./Insights";
 
@@ -13,6 +13,13 @@ export function Home() {
   const trip = data.trips.find((t) => tripStatus(t) === "Ongoing") ?? data.trips.find((t) => tripStatus(t) !== "Completed");
   const show = (v: number) => (hidden ? "₹ ••••" : <Amount value={v} />);
   const recent = [...data.transactions].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, 5);
+  const due = owed(data.loans);
+  const over = !!alert && alert.spent > alert.limit;
+  const [mood, quip] = !data.transactions.length ? (["sleepy", "Feed me your first entry. I’m bored."] as const)
+    : all.balance < 0 ? (["worried", "We’re below zero. Deep breaths."] as const)
+      : over ? (["worried", "Budget crossed. The snacks are suspects."] as const)
+        : due.toGet > 0 ? (["happy", `${money(due.toGet)} is out there on holiday.`] as const)
+          : (["happy", now.balance >= 0 ? "Looking good. Stay on the path." : "Spending a bit fast this month."] as const);
   return (<>
     <section className="hero center">
       <div className="row between">
@@ -31,6 +38,11 @@ export function Home() {
       <button className="pill" onClick={() => setAdding("income")}><Icon name="down" />Income</button>
       <button className="round" aria-label="All transactions" onClick={() => go("transactions")}><Icon name="swap" /></button>
       <button className="pill" onClick={() => setAdding("expense")}><Icon name="up" />Expense</button>
+    </div>
+    <div className="buddy"><Coin mood={mood} /><p>{quip}</p></div>
+    <div className="grid two">
+      <button className="tile lime" onClick={() => go("lend")}><span>You will get</span><b className="num">{hidden ? "••••" : money(due.toGet)}</b></button>
+      <button className="tile peach" onClick={() => go("lend")}><span>You owe</span><b className="num">{hidden ? "••••" : money(due.toPay)}</b></button>
     </div>
     {alert && <button className="alert" onClick={() => go("insights")}>{alert.spent > alert.limit ? `${alert.name}: ${money(alert.spent - alert.limit)} over budget` : `${alert.name}: ${Math.floor((alert.spent / alert.limit) * 100)}% of budget used`}</button>}
     <div className="row between"><h2>Recent Transactions</h2><button className="link muted" onClick={() => go("transactions")}>View All</button></div>

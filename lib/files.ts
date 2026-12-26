@@ -15,3 +15,12 @@ export async function saveFile(name: string, content: string, type: string) {
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export async function shareText(text: string): Promise<"shared" | "copied"> {
+  try {
+    if (Capacitor.isNativePlatform()) { await Share.share({ text }); return "shared"; }
+    if (navigator.share) { await navigator.share({ text }); return "shared"; }
+  } catch (e) { if (/cancel|abort/i.test(String(e))) return "shared"; throw e; }
+  await navigator.clipboard.writeText(text);
+  return "copied";
+}

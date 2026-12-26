@@ -7,12 +7,14 @@ export type Expense = { id: string; title: string; category: string; amount: num
 export type Trip = { id: string; name: string; target: number; startDate?: string; endDate?: string; contributors: Contributor[]; payments: Payment[]; expenses: Expense[] };
 export type Budgets = { monthly: number; categories: Record<string, number> };
 export type Settings = { theme: "system" | "light" | "dark"; name: string; onboarded: boolean };
-export type Data = { transactions: Tx[]; trips: Trip[]; budgets: Budgets; settings: Settings };
+export type Repayment = { id: string; amount: number; date: string };
+export type Loan = { id: string; person: string; direction: "lent" | "borrowed"; amount: number; date: string; due?: string; note?: string; payments: Repayment[] };
+export type Data = { transactions: Tx[]; trips: Trip[]; loans: Loan[]; budgets: Budgets; settings: Settings };
 
-export const KEYS = { transactions: "paisapath-transactions", trips: "paisapath-trips", budgets: "paisapath-budgets", settings: "paisapath-settings" } as const;
+export const KEYS = { transactions: "paisapath-transactions", trips: "paisapath-trips", loans: "paisapath-loans", budgets: "paisapath-budgets", settings: "paisapath-settings" } as const;
 export const TX_CATEGORIES = ["Food", "Travel", "Education", "Shopping", "Other"];
 export const TRIP_CATEGORIES = ["Food", "Transport", "Accommodation", "Tickets", "Other"];
-export const emptyData = (): Data => ({ transactions: [], trips: [], budgets: { monthly: 0, categories: {} }, settings: { theme: "system", name: "", onboarded: false } });
+export const emptyData = (): Data => ({ transactions: [], trips: [], loans: [], budgets: { monthly: 0, categories: {} }, settings: { theme: "system", name: "", onboarded: false } });
 
 export const sum = (values: number[]) => values.reduce((a, v) => a + Math.round(v * 100), 0) / 100;
 export const money = (v: number) =>
@@ -69,6 +71,14 @@ export function cleanTrips(value: unknown, lost = { n: 0 }): Trip[] {
   }, lost);
 }
 
+export function cleanLoans(value: unknown, lost = { n: 0 }): Loan[] {
+  return list<Loan>(value, (l) => {
+    if (!str(l.id) || !str(l.person) || (l.direction !== "lent" && l.direction !== "borrowed") || !num(l.amount, 0.001)) return null;
+    return { ...(l as Loan), date: str(l.date) ? l.date : "",
+      payments: list<Repayment>(l.payments, (p) => (str(p.id) && num(p.amount, 0.001) ? { ...(p as Repayment), date: str(p.date) ? p.date : "" } : null), lost) };
+  }, lost);
+}
+
 function cleanBudgets(v: unknown): Budgets {
   if (!isObj(v)) return emptyData().budgets;
   const categories: Record<string, number> = {};
@@ -97,13 +107,14 @@ export function loadData(store: Store): { data: Data; warnings: string[] } {
   };
   read(KEYS.transactions, (v, lost) => { data.transactions = cleanTransactions(v, lost); });
   read(KEYS.trips, (v, lost) => { data.trips = cleanTrips(v, lost); });
+  read(KEYS.loans, (v, lost) => { data.loans = cleanLoans(v, lost); });
   read(KEYS.budgets, (v) => { data.budgets = cleanBudgets(v); });
   read(KEYS.settings, (v) => { data.settings = cleanSettings(v); });
   return { data, warnings };
 }
 
 export function makeBackup(data: Data, recovery: Record<string, string> = {}) {
-  return JSON.stringify({ app: "PaisaPath", version: 2, exportedAt: new Date().toISOString(), ...data, recovery }, null, 2);
+  return JSON.stringify({ app: "PaisaPath", version: 3, exportedAt: new Date().toISOString(), ...data, recovery }, null, 2);
 }
 
 // Accepts: a full backup, the old trips-only backup, a bare trips array,
@@ -119,11 +130,13 @@ export function parseBackup(text: string): Partial<Data> {
     const budgets = pick("budgets", KEYS.budgets), settings = pick("settings", KEYS.settings);
     if (tx !== undefined) out.transactions = cleanTransactions(tx, lost);
     if (trips !== undefined) out.trips = cleanTrips(trips, lost);
+    const loans = pick("loans", KEYS.loans);
+    if (loans !== undefined) out.loans = cleanLoans(loans, lost);
     if (budgets !== undefined) out.budgets = cleanBudgets(budgets);
     if (settings !== undefined) out.settings = cleanSettings(settings);
   }
   if (lost.n) throw new Error("Some records in this file are invalid, so nothing was restored.");
-  if (!out.transactions && !out.trips) throw new Error("No PaisaPath records found in this file.");
+  if (!out.transactions && !out.trips && !out.loans) throw new Error("No PaisaPath records found in this file.");
   return out;
 }
 
@@ -174,3 +187,12 @@ export function tripCsv(t: Trip) {
 }
 export const txCsv = (txs: Tx[]) =>
   csv([["Date", "Type", "Amount", "Description", "Category", "Note"], ...txs.map((t) => [t.date ?? "", t.amount > 0 ? "income" : "expense", Math.abs(t.amount), t.name, t.category, t.note ?? ""])]);
+
+export function loanTotals(l: Loan) {
+  const paid = sum(l.payments.map((p) => p.amount)), left = Math.max(0, sum([l.amount, -paid]));
+  return { paid, left, settled: left === 0 };
+}
+export function owed(loans: Loan[]) {
+  const total = (d: Loan["direction"]) => sum(loans.filter((l) => l.direction === d).map((l) => loanTotals(l).left));
+  return { toGet: total("lent"), toPay: total("borrowed") };
+}
