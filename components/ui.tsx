@@ -9,7 +9,7 @@ export type Ctx = {
   toast: (text: string) => void;
   party: () => void;
   sync: { user: string; status: string; run: () => Promise<void> };
-  ask: (text: string, action?: string, word?: string) => Promise<boolean>;
+  ask: (text: string, action?: string, word?: string, cancel?: string) => Promise<boolean>;
   go: (path: string) => void;
 };
 export const AppContext = createContext<Ctx | null>(null);
