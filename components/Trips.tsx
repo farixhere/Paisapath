@@ -5,6 +5,7 @@ import { saveFile } from "../lib/files";
 import { Amount, Bar, Columns, Donut, Empty, Field, Icon, Sheet, Tabs, niceDate, useApp } from "./ui";
 import { PipSays } from "./Pip";
 import { monthName } from "./Insights";
+import { ContactButton, NudgeSheet } from "./Nudge";
 
 const form = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
 
@@ -38,16 +39,17 @@ function TripDetail({ trip }: { trip: Trip }) {
   const { data, update, ask, toast, go } = useApp();
   const [sheet, setSheet] = useState<"edit" | "person" | "payment" | "expense" | null>(null), [error, setError] = useState("");
   const [tab, setTab] = useState<"People" | "Payments" | "Expenses">("People");
+  const [person, setPerson] = useState(""), [phone, setPhone] = useState(""), [nudge, setNudge] = useState("");
   const s = tripTotals(trip), close = () => { setSheet(null); setError(""); };
-  const open = (k: typeof sheet) => { setError(""); setSheet(k); };
+  const open = (k: typeof sheet) => { setError(""); setPerson(""); setPhone(""); setSheet(k); };
   const save = (next: Trip, note: string) => { if (update({ trips: data.trips.map((t) => (t.id === trip.id ? next : t)) })) { toast(note); close(); } };
   const who = (id: string) => trip.contributors.find((c) => c.id === id)?.name ?? "Unknown";
 
   function addPerson(e: FormEvent<HTMLFormElement>) {
-    const v = form(e), expected = parseAmount(v.expected, true), name = v.name.trim();
+    const v = form(e), expected = parseAmount(v.expected, true), name = person.trim();
     if (!name || expected === null) return setError("Enter a name and an expected amount.");
     if (trip.contributors.some((c) => c.name.toLowerCase() === name.toLowerCase())) return setError("Someone with that name is already on this trip.");
-    save({ ...trip, contributors: [...trip.contributors, { id: newId(), name, expected }] }, "Contributor added");
+    save({ ...trip, contributors: [...trip.contributors, { id: newId(), name, expected, phone: phone.trim() || undefined }] }, "Contributor added");
   }
   function addPayment(e: FormEvent<HTMLFormElement>) {
     const v = form(e), amount = parseAmount(v.amount);
@@ -92,7 +94,8 @@ function TripDetail({ trip }: { trip: Trip }) {
 
     {tab === "People" && <section className="card pad stack"><div className="row between"><h2>Contributors</h2><button className="link" onClick={() => open("person")}>+ Add</button></div>
       {!s.people.length && <p className="muted">Add who is paying.</p>}
-      {s.people.map((p) => <Bar key={p.id} label={p.name} value={p.paid} max={p.expected} note={p.due ? `${money(p.paid)} paid · ${money(p.due)} due` : `${money(p.paid)} paid`} />)}
+      {s.people.map((p) => <div key={p.id}><Bar label={p.name} value={p.paid} max={p.expected} note={p.due ? `${money(p.paid)} paid · ${money(p.due)} due` : `${money(p.paid)} paid`} />
+        {p.due > 0 && <button type="button" className="link remind" aria-label={`Remind ${p.name}`} onClick={() => setNudge(p.id)}><Icon name="alert" />Remind</button>}</div>)}
     </section>}
     {tab === "Payments" && <section className="rows">
       {!trip.payments.length && <Empty mood="reminding" title="No payments yet" hint={trip.contributors.length ? "Tap Payment to record one." : "Add a contributor first."} />}
@@ -107,8 +110,10 @@ function TripDetail({ trip }: { trip: Trip }) {
     </>}
     <div className="actions"><button className="pill" onClick={() => open("edit")}>Edit trip</button><button className="pill" onClick={exportCsv}>Export CSV</button><button className="pill danger" onClick={removeTrip}>Delete trip</button></div>
 
+    {s.people.filter((p) => p.id === nudge).map((p) => <NudgeSheet key={p.id} name={p.name} phone={p.phone} amount={p.due} since={`the ${trip.name} trip`} onClose={() => setNudge("")}
+      onPhone={(next) => update({ trips: data.trips.map((x) => (x.id === trip.id ? { ...trip, contributors: trip.contributors.map((c) => (c.id === p.id ? { ...c, phone: next || undefined } : c)) } : x)) })} />)}
     {sheet === "edit" && <TripForm trip={trip} onClose={close} />}
-    {sheet === "person" && <Sheet title="Add contributor" onClose={close}><form className="stack" onSubmit={addPerson} noValidate><Field label="Name"><input name="name" maxLength={60} autoFocus /></Field><Field label="Expected contribution (₹)"><input name="expected" inputMode="decimal" /></Field>{problem}<button className="btn">Add contributor</button></form></Sheet>}
+    {sheet === "person" && <Sheet title="Add contributor" onClose={close}><form className="stack" onSubmit={addPerson} noValidate><Field label="Name"><input name="name" maxLength={60} value={person} onChange={(e) => setPerson(e.target.value)} /></Field><ContactButton onPick={(n, p) => { if (n) setPerson(n.slice(0, 60)); setPhone(p); }} /><Field label="Mobile number (optional)"><input type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></Field><Field label="Expected contribution (₹)"><input name="expected" inputMode="decimal" /></Field>{problem}<button className="btn">Add contributor</button></form></Sheet>}
     {sheet === "payment" && <Sheet title="Record payment" onClose={close}><form className="stack" onSubmit={addPayment} noValidate><Field label="Contributor"><select name="who" defaultValue=""><option value="">Select contributor</option>{trip.contributors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field><Field label="Amount received (₹)"><input name="amount" inputMode="decimal" /></Field>{dateField}{problem}<button className="btn">Record payment</button></form></Sheet>}
     {sheet === "expense" && <Sheet title="Add trip expense" onClose={close}><form className="stack" onSubmit={addExpense} noValidate><Field label="Description"><input name="title" maxLength={80} autoFocus /></Field><Field label="Category"><select name="category">{TRIP_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field><Field label="Amount (₹)"><input name="amount" inputMode="decimal" /></Field>{dateField}{problem}<button className="btn">Add expense</button></form></Sheet>}
   </>);

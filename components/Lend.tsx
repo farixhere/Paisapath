@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { loanTotals, localDate, money, newId, owed, parseAmount, sum, type Loan } from "../lib/data";
-import { shareText } from "../lib/files";
+import { ContactButton, NudgeSheet } from "./Nudge";
 import { Amount, Empty, Field, Icon, Sheet, Tabs, niceDate, useApp } from "./ui";
 import { Pip } from "./Pip";
 
@@ -11,11 +11,14 @@ function LoanForm({ loan, onClose }: { loan?: Loan; onClose: () => void }) {
   const { data, update, toast } = useApp();
   const [direction, setDirection] = useState<Loan["direction"]>(loan?.direction ?? "lent"), [error, setError] = useState("");
   const names = [...new Set(data.loans.map((l) => l.person))];
+  const [person, setPerson] = useState(loan?.person ?? ""), [phone, setPhone] = useState(loan?.phone ?? "");
+  // Picking a known name brings their saved number along.
+  const typed = (value: string) => { setPerson(value); const known = data.loans.find((l) => l.person === value && l.phone); if (known) setPhone(known.phone!); };
   function submit(e: FormEvent<HTMLFormElement>) {
-    const v = fields(e), amount = parseAmount(v.amount), person = v.person.trim();
-    if (!person || !amount) return setError("Enter a name and an amount above zero.");
+    const v = fields(e), amount = parseAmount(v.amount), name = person.trim();
+    if (!name || !amount) return setError("Enter a name and an amount above zero.");
     if (loan && amount < loanTotals(loan).paid) return setError(`${money(loanTotals(loan).paid)} is already paid back, so it can’t be less than that.`);
-    const next: Loan = { id: loan?.id ?? newId(), payments: loan?.payments ?? [], person, direction, amount, date: v.date || localDate(), due: v.due, note: v.note.trim() };
+    const next: Loan = { id: loan?.id ?? newId(), payments: loan?.payments ?? [], person: name, phone: phone.trim() || undefined, direction, amount, date: v.date || localDate(), due: v.due, note: v.note.trim() };
     if (update({ loans: loan ? data.loans.map((l) => (l.id === loan.id ? next : l)) : [next, ...data.loans] })) { toast(loan ? "Updated" : "Noted. I’ll remember, even if they don’t."); onClose(); }
   }
   return (
@@ -23,7 +26,9 @@ function LoanForm({ loan, onClose }: { loan?: Loan; onClose: () => void }) {
       <form className="stack" onSubmit={submit} noValidate>
         <div className="segment">{(["lent", "borrowed"] as const).map((d) => <button type="button" key={d} aria-pressed={direction === d} onClick={() => setDirection(d)}>{d === "lent" ? "I gave" : "I took"}</button>)}</div>
         <Field label="Amount (₹)"><input name="amount" inputMode="decimal" className="big" defaultValue={loan?.amount} autoFocus /></Field>
-        <Field label={direction === "lent" ? "Who did you give it to?" : "Who did you take it from?"}><input name="person" list="people" maxLength={40} defaultValue={loan?.person} /></Field>
+        <Field label={direction === "lent" ? "Who did you give it to?" : "Who did you take it from?"}><input name="person" list="people" maxLength={40} value={person} onChange={(e) => typed(e.target.value)} /></Field>
+        <ContactButton onPick={(n, p) => { if (n) setPerson(n.slice(0, 40)); setPhone(p); }} />
+        <Field label="Mobile number (optional, for reminders)"><input type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
         <datalist id="people">{names.map((n) => <option key={n} value={n} />)}</datalist>
         <Field label="Date"><input type="date" name="date" defaultValue={loan?.date ?? localDate()} /></Field>
         <Field label="Return by (optional)"><input type="date" name="due" defaultValue={loan?.due} /></Field>
@@ -37,7 +42,7 @@ function LoanForm({ loan, onClose }: { loan?: Loan; onClose: () => void }) {
 
 function LoanSheet({ loan, onClose }: { loan: Loan; onClose: () => void }) {
   const { data, update, ask, toast, party } = useApp();
-  const [editing, setEditing] = useState(false), [error, setError] = useState("");
+  const [editing, setEditing] = useState(false), [error, setError] = useState(""), [nudging, setNudging] = useState(false);
   const t = loanTotals(loan), lent = loan.direction === "lent";
   if (editing) return <LoanForm loan={loan} onClose={onClose} />;
   const replace = (next: Loan) => update({ loans: data.loans.map((l) => (l.id === loan.id ? next : l)) });
@@ -60,8 +65,6 @@ function LoanSheet({ loan, onClose }: { loan: Loan; onClose: () => void }) {
     if (!(await ask(`Delete this entry for ${loan.person}?`, "Delete"))) return;
     if (update({ loans: data.loans.filter((l) => l.id !== loan.id) })) { toast("Deleted"); onClose(); }
   }
-  const nudge = () => shareText(`Hi ${loan.person}, a friendly nudge: ${money(t.left)} is still pending from ${niceDate(loan.date)}. No rush… okay, a tiny rush.`)
-    .then((how) => how === "copied" && toast("Reminder copied")).catch(() => toast("Couldn’t share"));
   return (
     <Sheet title={loan.person} onClose={onClose}>
       <p className="muted">{lent ? "You gave" : "You took"} {money(loan.amount)} on {niceDate(loan.date)}{loan.due ? ` · return by ${niceDate(loan.due)}` : ""}{loan.note ? ` · ${loan.note}` : ""}</p>
@@ -75,10 +78,11 @@ function LoanSheet({ loan, onClose }: { loan: Loan; onClose: () => void }) {
         {error && <p role="alert" className="bad">{error}</p>}
         <button className="btn">Save part payment</button>
         <button type="button" className="btn ghost" onClick={() => record(t.left, localDate())}>{lent ? "Got it all back" : "Paid it all"}</button>
-        {lent && <button type="button" className="btn ghost" onClick={nudge}>Send a friendly nudge</button>}
+        {lent && <button type="button" className="btn ghost with-icon" onClick={() => setNudging(true)}><Icon name="alert" />Send a friendly nudge</button>}
       </form>}
       {loan.payments.length > 0 && <div className="rows">{loan.payments.map((p) => <div key={p.id} className="item"><span className="grow"><b>{money(p.amount)}</b><small>{niceDate(p.date)}</small></span><button className="link bad" onClick={() => removePayment(p.id, p.amount)}>Remove</button></div>)}</div>}
       <div className="row"><button className="btn ghost" onClick={() => setEditing(true)}>Edit</button><button className="btn danger" onClick={remove}>Delete</button></div>
+      {nudging && <NudgeSheet name={loan.person} phone={loan.phone} amount={t.left} since={niceDate(loan.date)} onPhone={(phone) => replace({ ...loan, phone: phone || undefined })} onClose={() => setNudging(false)} />}
     </Sheet>
   );
 }

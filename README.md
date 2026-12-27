@@ -49,6 +49,12 @@ turn on Google (below) or add your own sender. A free option is Gmail:
 3. Supabase → Authentication → URL Configuration → Redirect URLs: add `com.farixhere.paisapath://login` (also needed for "Forgot password")
 4. On the Google consent screen, publish the app (or add your testers).
 
+## Reminders, contacts and budget alerts
+- Pick a contact (or type a number) on a lending entry or trip contributor, then **nudge** them by WhatsApp or SMS.
+  Change the usual wording in Settings; `{name}`, `{amount}`, `{date}` and `{me}` are filled in.
+- Set a monthly limit to get a notification at 80% and when you go over. The header turns amber, then red.
+- Logos and libraries are credited in [CREDITS.md](CREDITS.md).
+
 ## Privacy and store release
 [Privacy policy](PRIVACY.md) · [Google Play checklist](store/PLAY.md)
 

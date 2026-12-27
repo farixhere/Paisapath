@@ -42,19 +42,6 @@ export const niceDate = (d?: string) => {
 export const Tabs = <T extends string>({ items, value, onChange }: { items: readonly T[]; value: T; onChange: (v: T) => void }) => (
   <div className="tabs">{items.map((i) => <button key={i} type="button" aria-pressed={value === i} onClick={() => onChange(i)}>{i}</button>)}</div>
 );
-export function Bubbles({ items }: { items: { name: string; total: number }[] }) {
-  const total = items.reduce((a, i) => a + i.total, 0), top = Math.max(...items.map((i) => i.total));
-  return (
-    <ul className="bubbles">{items.map((i) => {
-      const share = (i.total / total) * 100;
-      return (
-        <li key={i.name} style={{ width: `${Math.round(96 + 70 * Math.sqrt(i.total / top))}px`, "--share": `${share}%` } as React.CSSProperties} title={money(i.total)}>
-          <Icon name={i.name} /><span>{i.name}</span><b>{share.toFixed(1)}%</b>
-        </li>
-      );
-    })}</ul>
-  );
-}
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>;
 export const Empty = ({ title, hint, mood = "neutral", children }: { title: string; hint: string; mood?: Mood; children?: ReactNode }) => (
   <div className="card empty"><Pip mood={mood} /><strong>{title}</strong><p>{hint}</p>{children}</div>

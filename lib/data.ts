@@ -1,14 +1,14 @@
 // Storage keys and record shapes match the earlier app, so old data keeps working.
 // Amounts are stored in rupees (as before) but always added up in whole paise.
 export type Tx = { id: string; name: string; category: string; amount: number; date?: string; note?: string };
-export type Contributor = { id: string; name: string; expected: number };
+export type Contributor = { id: string; name: string; expected: number; phone?: string };
 export type Payment = { id: string; contributorId: string; amount: number; date: string };
 export type Expense = { id: string; title: string; category: string; amount: number; date: string };
 export type Trip = { id: string; name: string; target: number; startDate?: string; endDate?: string; contributors: Contributor[]; payments: Payment[]; expenses: Expense[] };
 export type Budgets = { monthly: number; categories: Record<string, number> };
-export type Settings = { theme: "system" | "light" | "dark"; name: string; onboarded: boolean };
+export type Settings = { theme: "system" | "light" | "dark"; name: string; onboarded: boolean; reminder?: string; alerts?: boolean };
 export type Repayment = { id: string; amount: number; date: string };
-export type Loan = { id: string; person: string; direction: "lent" | "borrowed"; amount: number; date: string; due?: string; note?: string; payments: Repayment[] };
+export type Loan = { id: string; person: string; direction: "lent" | "borrowed"; amount: number; date: string; due?: string; note?: string; phone?: string; payments: Repayment[] };
 export type Data = { transactions: Tx[]; trips: Trip[]; loans: Loan[]; budgets: Budgets; settings: Settings };
 
 export const KEYS = { transactions: "paisapath-transactions", trips: "paisapath-trips", loans: "paisapath-loans", budgets: "paisapath-budgets", settings: "paisapath-settings" } as const;
@@ -87,7 +87,8 @@ function cleanBudgets(v: unknown): Budgets {
 }
 function cleanSettings(v: unknown): Settings {
   const s = isObj(v) ? v : {};
-  return { theme: s.theme === "light" || s.theme === "dark" ? s.theme : "system", name: str(s.name) ? s.name : "", onboarded: s.onboarded === true };
+  return { theme: s.theme === "light" || s.theme === "dark" ? s.theme : "system", name: str(s.name) ? s.name : "", onboarded: s.onboarded === true,
+    ...(str(s.reminder) && s.reminder && { reminder: s.reminder }), ...(s.alerts === false && { alerts: false }) };
 }
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;

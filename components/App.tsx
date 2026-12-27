@@ -5,15 +5,18 @@ import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { KEYS, loadData, parseBackup, type Data } from "../lib/data";
 import { NATIVE_REDIRECT, fetchBackup, finishOAuth, getSession, pushBackup, resetPending } from "../lib/cloud";
 import { decide, fingerprint, type Meta } from "../lib/sync";
+import { budgetAlerts } from "../lib/budget";
+import { notify } from "../lib/notify";
 import { AppContext, type Ctx, Field, Icon, Sheet } from "./ui";
 import { Home } from "./Home";
 import { Pip } from "./Pip";
 import { Transactions } from "./Transactions";
 import { Trips } from "./Trips";
-import { Insights } from "./Insights";
+import { Insights, budgetRows } from "./Insights";
 import { Settings } from "./Settings";
 import { Lend } from "./Lend";
-import { AuthForm, NewPassword } from "./Account";
+import { AuthForm, NewPassword, PRIVACY_URL } from "./Account";
+import { money, localDate } from "../lib/data";
 
 const NAV = [["home", "Home", "home"], ["transactions", "Money", "swap"], ["lend", "Lend and borrow", "lend"], ["trips", "Trips", "trips"], ["insights", "Insights", "pie"]];
 type Question = { text: string; action: string; cancel: string; word?: string; done: (ok: boolean) => void };
@@ -59,9 +62,9 @@ export default function App({ start = "home" }: { start?: string }) {
   // Light status bar icons over the green headers, otherwise follow the theme.
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !data) return;
-    const green = !data.settings.onboarded || /^(home|lend|trips|insights)/.test(route);
+    const green = (!data.settings.onboarded && !signingIn) || /^(home|lend|trips|insights)/.test(route);
     SystemBars.setStyle({ style: green ? SystemBarsStyle.Dark : data.settings.theme === "dark" ? SystemBarsStyle.Dark : data.settings.theme === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Default }).catch(() => {});
-  }, [data, route]);
+  }, [data, route, signingIn]);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 3500); return () => clearTimeout(t); }, [note]);
 
   // Only the parts that changed are written, and only after a user action.
@@ -145,6 +148,22 @@ export default function App({ start = "home" }: { start?: string }) {
     return () => clearTimeout(t);
   }, [data?.transactions, data?.trips, data?.loans, data?.budgets, user, sync]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Tell the person once when spending reaches 80% of a limit, and once when it goes over.
+  useEffect(() => {
+    if (!data || data.settings.alerts === false) return;
+    const month = localDate().slice(0, 7);
+    let seen: string[] = [];
+    try { seen = JSON.parse(localStorage.getItem("paisapath-alerted") ?? "[]"); } catch { /* start over */ }
+    const { keys, fresh } = budgetAlerts(budgetRows(data, month), month, seen);
+    try { localStorage.setItem("paisapath-alerted", JSON.stringify(keys)); } catch { return; }
+    if (!fresh.length) return;
+    const text = fresh.map((r) => (r.spent > r.limit ? `${r.name}: ${money(r.spent - r.limit)} over` : `${r.name}: ${Math.floor((r.spent / r.limit) * 100)}% used`)).join(", ");
+    const over = fresh.some((r) => r.spent > r.limit);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTimeout(() => setNote(`${over ? "Over budget" : "Budget check"}. ${text}`), 1500); // after "saved" has had its say
+    notify(over ? "You’re over budget" : "Close to your limit", text);
+  }, [data?.transactions, data?.budgets, data?.settings.alerts]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const ask = useCallback((text: string, action = "Confirm", word?: string, cancel = "Cancel") => new Promise<boolean>((done) => { setTyped(""); setQuestion({ text, action, word, cancel, done }); }), []);
   useEffect(() => { askRef.current = ask; }, [ask]);
   const go = useCallback((path: string) => { location.hash = path; }, []);
@@ -157,10 +176,9 @@ export default function App({ start = "home" }: { start?: string }) {
       {!data.settings.onboarded && signingIn ? (
         <main className="auth">
           <button className="round" aria-label="Back" data-back onClick={() => setSigningIn(false)}><Icon name="back" /></button>
-          <div className="stack center"><Pip mood="happy" /><h1>Save your progress</h1><p className="muted">An account backs up your money records and brings them to a new phone.</p></div>
-          <AuthForm onDone={finishWelcome} />
-          <button className="link muted" onClick={finishWelcome}>Use without an account</button>
-          <p className="muted small center">You can sign in later from Settings.</p>
+          <div className="auth-head"><Pip mood="happy" /><h1>Welcome to PaisaPath</h1><p className="muted">Sign in to keep your records safe.</p></div>
+          <AuthForm onDone={finishWelcome} onGuest={finishWelcome} />
+          <a className="link muted small center" href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a>
         </main>
       ) : !data.settings.onboarded ? (
         <main className="welcome">
@@ -176,7 +194,7 @@ export default function App({ start = "home" }: { start?: string }) {
         </nav>
         <main className="page" key={route}>
           {warnings.map((w) => <p key={w} role="alert" className="alert">{w}</p>)}
-          {page === "transactions" ? <Transactions /> : page === "trips" ? <Trips id={id} /> : page === "lend" ? <Lend /> : page === "insights" ? <Insights /> : page === "settings" ? <Settings /> : <Home />}
+          {page === "transactions" ? <Transactions /> : page === "trips" ? <Trips id={id} /> : page === "lend" ? <Lend /> : page === "insights" ? <Insights /> : page === "settings" ? <Settings view={id} /> : <Home />}
         </main>
       </>)}
       {newPassword && <NewPassword onClose={() => setNewPassword(false)} />}

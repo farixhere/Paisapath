@@ -1,17 +1,24 @@
 # PaisaPath privacy policy
 
-Last updated: 26 December 2026. PaisaPath is made by Faris. Questions: farisdomain@gmail.com
+Last updated: 27 December 2026. PaisaPath is made by Faris. Questions: farisdomain@gmail.com
 
 ## Without an account
 Your transactions, trips, lending entries, budgets and name stay on your device. PaisaPath has no ads and no
 analytics, and sends none of these records anywhere. If Android's own device backup is on, your phone may
 include app data in your Google account backup.
 
+## Contacts, reminders and notifications
+- PaisaPath does not ask for permission to read your contacts. When you tap the contact button, your phone's own
+  picker opens, and only the name and number of the person you choose are saved with that entry.
+- A reminder is written on your device. It goes to WhatsApp, SMS or another app only when you tap that button, and
+  you send it there yourself.
+- Budget alerts are created on your device. No notification server is used.
+
 ## With an account (optional)
 If you sign in, PaisaPath stores:
 - your email address and sign-in details. With Google sign-in, Google also shares your name and profile picture link.
-- a backup of your records: transactions, trips (including contributors' names and payments), lending entries
-  (including the names of people you record) and budgets.
+- a backup of your records: transactions, trips (including contributors' names, numbers you added and payments), lending entries
+  (including the names and numbers of people you record), budgets and your reminder wording.
 
 This is stored with our provider, [Supabase](https://supabase.com/privacy), in Mumbai, India, and is sent over
 an encrypted connection. Each account can read only its own backup. The developer, who manages the database,

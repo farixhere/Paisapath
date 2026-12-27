@@ -1,1 +1,2 @@
-{ "appId": "com.farixhere.paisapath", "appName": "PaisaPath", "webDir": "out" }
+{
+  "plugins": { "LocalNotifications": { "smallIcon": "ic_stat_paisa", "iconColor": "#0A5C40" } }, "appId": "com.farixhere.paisapath", "appName": "PaisaPath", "webDir": "out" }

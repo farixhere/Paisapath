@@ -1,16 +1,59 @@
 "use client";
-import { useRef, type ChangeEvent } from "react";
-import { emptyData, localDate, makeBackup, parseBackup, txCsv, tripCsv, type Settings as Prefs } from "../lib/data";
+/* eslint-disable @next/next/no-img-element */
+import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { emptyData, localDate, makeBackup, money, parseBackup, txCsv, tripCsv, type Settings as Prefs } from "../lib/data";
 import { saveFile } from "../lib/files";
-import { Field, Icon, useApp } from "./ui";
-import { Pip } from "./Pip";
+import { allowAlerts } from "../lib/notify";
+import { getSession } from "../lib/cloud";
+import { Field, Icon, Sheet, useApp } from "./ui";
 import { Account, PRIVACY_URL } from "./Account";
+import { BudgetForm } from "./Insights";
+import { ReminderEditor } from "./Nudge";
 
 const recovery = () => Object.fromEntries(Object.keys(localStorage).filter((k) => k.includes("-recovery-")).map((k) => [k, localStorage.getItem(k)!]));
+const version = process.env.NEXT_PUBLIC_VERSION || "dev";
 
-export function Settings() {
+function Row({ icon, title, value, onClick, danger, disabled }: { icon: string; title: string; value?: ReactNode; onClick: () => void; danger?: boolean; disabled?: boolean }) {
+  return (
+    <button type="button" className={`setting${danger ? " bad" : ""}`} onClick={onClick} disabled={disabled}>
+      <i><Icon name={icon} /></i><span className="grow">{title}{value !== undefined && <small>{value}</small>}</span><Icon name="chevron" />
+    </button>
+  );
+}
+const Group = ({ title, children }: { title: string; children: ReactNode }) => <><h3>{title}</h3><section className="card group">{children}</section></>;
+const Link = ({ icon, title, value, href }: { icon: string; title: string; value: string; href: string }) => (
+  <a className="setting" href={href} target="_blank" rel="noreferrer"><i><Icon name={icon} /></i><span className="grow">{title}<small>{value}</small></span><Icon name="chevron" /></a>
+);
+const Back = ({ to, title }: { to: string; title: string }) => {
+  const { go } = useApp();
+  return <div className="row"><button className="round" aria-label="Back" onClick={() => go(to)}><Icon name="back" /></button><h1>{title}</h1></div>;
+};
+
+function About() {
+  return (<>
+    <Back to="settings" title="About" />
+    <section className="about">
+      <img src="/icon.svg" alt="" width={84} height={84} />
+      <h2>PaisaPath</h2>
+      <p className="muted">Your money, on the right path.</p>
+      <span className="tag">Version {version}</span>
+    </section>
+    <p className="muted center small">Track spending, run trip collections and remember who owes whom. Works offline. It records money; it never holds or moves it.</p>
+    <Group title="Developer">
+      <Link icon="code" title="Designed and built by Faris" value="github.com/farixhere" href="https://github.com/farixhere" />
+      <Link icon="feedback" title="Send feedback" value="farisdomain@gmail.com" href="mailto:farisdomain@gmail.com?subject=PaisaPath%20feedback" />
+    </Group>
+    <Group title="Legal">
+      <Link icon="shield" title="Privacy policy" value="What is stored and where" href={PRIVACY_URL} />
+      <Link icon="info" title="Open-source credits" value="Next.js, React, Capacitor, Lucide icons" href="https://github.com/farixhere/Paisapath/blob/app-android/CREDITS.md" />
+    </Group>
+  </>);
+}
+
+export function Settings({ view }: { view?: string }) {
   const { data, update, ask, toast, go, sync } = useApp();
   const input = useRef<HTMLInputElement>(null);
+  const [sheet, setSheet] = useState<"profile" | "budget" | "reminder" | null>(null);
   const set = (patch: Partial<Prefs>) => update({ settings: { ...data.settings, ...patch } });
   const save = (name: string, text: string, type: string) => saveFile(name, text, type).catch(() => toast("Export failed"));
   async function restore(e: ChangeEvent<HTMLInputElement>) {
@@ -31,35 +74,49 @@ export function Settings() {
     sync.run();
     toast("All data erased");
   }
+  async function toggleAlerts() {
+    const on = data.settings.alerts === false;
+    set({ alerts: on ? undefined : false });
+    if (on) await allowAlerts();
+  }
+  if (view === "about") return <About />;
+  const { name, theme, alerts, reminder } = data.settings;
+  const email = sync.user ? getSession()?.user.email : "";
   return (<>
-    <div className="row"><button className="round" aria-label="Back to home" onClick={() => go("home")}><Icon name="back" /></button><h1>Settings</h1></div>
-    <h3>Account and cloud backup</h3>
-    <Account />
-    <h3>Profile</h3>
-    <section className="card pad stack">
-      <Field label="Your name"><input maxLength={30} value={data.settings.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-      <Field label="Theme"><select value={data.settings.theme} onChange={(e) => set({ theme: e.target.value as Prefs["theme"] })}><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select></Field>
-      <div className="row between"><span className="muted">Currency</span><b>₹ INR</b></div>
-    </section>
-    <h3>Your data</h3>
-    <section className="card menu">
-      <button onClick={() => save(`paisapath-backup-${localDate()}.json`, makeBackup(data, recovery()), "application/json")}><Icon name="up" />Back up all data</button>
-      <button onClick={() => input.current?.click()}><Icon name="down" />Restore from file</button>
-      <button onClick={() => save("paisapath-transactions.csv", txCsv(data.transactions), "text/csv")}><Icon name="swap" />Export transactions (CSV)</button>
-      <button disabled={!data.trips.length} onClick={() => save("paisapath-trips.csv", data.trips.map((t) => tripCsv(t).slice(1)).join("\r\n\r\n"), "text/csv")}><Icon name="trips" />Export all trips (CSV)</button>
+    <Back to="home" title="Settings" />
+    <button type="button" className="card profile" onClick={() => setSheet("profile")}>
+      <span className="dot avatar">{name ? name.slice(0, 1).toUpperCase() : <Icon name="user" />}</span>
+      <span className="grow"><b className="clip">{name || "Add your name"}</b><small className="muted clip">{email || "Sign in to back up your data"}</small></span>
+      <Icon name="chevron" />
+    </button>
+
+    <Group title="Money">
+      <Row icon="limit" title="Monthly limit" value={data.budgets.monthly ? money(data.budgets.monthly) : "Not set"} onClick={() => setSheet("budget")} />
+      <label className="setting"><i><Icon name="alert" /></i><span className="grow">Budget alerts<small>Notify at 80% and when over</small></span><input type="checkbox" role="switch" checked={alerts !== false} onChange={toggleAlerts} /></label>
+      <Row icon="whatsapp" title="Reminder message" value={reminder ? "Your wording" : "Original wording"} onClick={() => setSheet("reminder")} />
+    </Group>
+
+    <Group title="Appearance">
+      <div className="setting"><i><Icon name="palette" /></i><span className="grow">Theme</span>
+        <div className="tabs mini" role="group" aria-label="Theme">{(["system", "light", "dark"] as const).map((t) => <button key={t} type="button" aria-pressed={theme === t} onClick={() => set({ theme: t })}>{t === "system" ? "Auto" : t === "light" ? "Light" : "Dark"}</button>)}</div>
+      </div>
+    </Group>
+
+    <Group title="Your data">
+      <Row icon="backup" title="Back up all data" onClick={() => save(`paisapath-backup-${localDate()}.json`, makeBackup(data, recovery()), "application/json")} />
+      <Row icon="restore" title="Restore from file" onClick={() => input.current?.click()} />
+      <Row icon="sheet" title="Export transactions (CSV)" onClick={() => save("paisapath-transactions.csv", txCsv(data.transactions), "text/csv")} />
+      <Row icon="trips" title="Export all trips (CSV)" disabled={!data.trips.length} onClick={() => save("paisapath-trips.csv", data.trips.map((t) => tripCsv(t).slice(1)).join("\r\n\r\n"), "text/csv")} />
+      <Row icon="trash" title="Clear application data" danger onClick={clear} />
       <input ref={input} type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={restore} />
-    </section>
-    <p className="muted small">Without sign-in, data stays on this phone only.</p>
-    <section className="card menu"><button className="bad" onClick={clear}>Clear application data</button></section>
-    <h3>About</h3>
-    <section className="card pad about">
-      <img src="/icon.svg" alt="" width={56} height={56} />
-      <b>PaisaPath</b>
-      <span className="muted small">Version {process.env.NEXT_PUBLIC_VERSION || "dev"}</span>
-      <p>Designed and built by <b>Faris</b></p>
-      <Pip mood="happy" size="sm" />
-      <a href="https://github.com/farixhere" target="_blank" rel="noreferrer">github.com/farixhere</a>
-      <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a>
-    </section>
+    </Group>
+
+    <Group title="More"><Row icon="info" title="About PaisaPath" value={`Version ${version}`} onClick={() => go("settings/about")} /></Group>
+
+    {sheet === "profile" && <Sheet title="Profile" onClose={() => setSheet(null)}>
+      <div className="stack"><Field label="Your name"><input maxLength={30} value={name} onChange={(e) => set({ name: e.target.value })} /></Field><Account /></div>
+    </Sheet>}
+    {sheet === "budget" && <BudgetForm onClose={() => setSheet(null)} />}
+    {sheet === "reminder" && <ReminderEditor onClose={() => setSheet(null)} />}
   </>);
 }

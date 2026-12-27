@@ -1,36 +1,42 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { cancelReset, deleteAccount, getSession, providers, sendReset, setPassword, signIn, signOut, signUp, startOAuth } from "../lib/cloud";
-import { Field, Icon, Sheet, useApp } from "./ui";
+import { Icon, Sheet, useApp } from "./ui";
 
 const validEmail = (e: string) => /^\S+@\S+\.\S+$/.test(e);
 
-function Password({ label, autoComplete }: { label: string; autoComplete: string }) {
+function Password({ label = "Password", autoComplete }: { label?: string; autoComplete: string }) {
   const [show, setShow] = useState(false);
   return (
-    <div className="password">
-      <Field label={label}><input name="password" type={show ? "text" : "password"} autoComplete={autoComplete} /></Field>
+    <div className="field-icon">
+      <Icon name="lock" /><input name="password" type={show ? "text" : "password"} aria-label={label} placeholder={label} autoComplete={autoComplete} />
       <button type="button" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} onClick={() => setShow(!show)}><Icon name={show ? "eyeOff" : "eye"} /></button>
     </div>
   );
 }
 
-export function AuthForm({ onDone }: { onDone: () => void }) {
+// Sign-in choices as icons. The email form opens only when asked for, to keep the screen quiet.
+export function AuthForm({ onDone, onGuest }: { onDone: () => void; onGuest?: () => void }) {
   const { toast } = useApp();
-  const [mode, setMode] = useState<"in" | "up" | "reset">("in"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [note, setNote] = useState(""), [google, setGoogle] = useState(false);
-  useEffect(() => { providers().then((p) => setGoogle(!!p.google)); }, []);
+  const [mode, setMode] = useState<"in" | "up" | "reset">("in"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [note, setNote] = useState("");
+  const [google, setGoogle] = useState<boolean | null>(null), [email, setEmail] = useState(false);
+  useEffect(() => { providers().then((p) => setGoogle(!!p.google)).catch(() => {}); }, []);
   const change = (next: typeof mode) => { setMode(next); setError(""); setNote(""); };
+  function useGoogle() {
+    if (google === false) { setError("Google sign-in isn’t switched on yet. Use email for now."); return; }
+    setError(""); startOAuth("google");
+  }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const v = new FormData(e.currentTarget), email = String(v.get("email")).trim(), password = String(v.get("password"));
-    if (!validEmail(email)) return setError("Enter a valid email address.");
+    const v = new FormData(e.currentTarget), address = String(v.get("email")).trim(), password = String(v.get("password"));
+    if (!validEmail(address)) return setError("Enter a valid email address.");
     if (mode !== "reset" && password.length < (mode === "up" ? 8 : 6)) return setError(mode === "up" ? "Use at least 8 characters." : "Enter your password.");
     setBusy(true); setError(""); setNote("");
     try {
-      if (mode === "reset") { await sendReset(email); setNote("If that account exists, a reset link is on its way. Open it on this phone."); }
+      if (mode === "reset") { await sendReset(address); setNote("If that account exists, a reset link is on its way. Open it on this phone."); }
       else {
-        const session = mode === "in" ? await signIn(email, password) : await signUp(email, password);
+        const session = mode === "in" ? await signIn(address, password) : await signUp(address, password);
         if (session) { toast("Signed in"); onDone(); }
         else { setMode("in"); setNote("Check your email, tap the confirmation link, then sign in here."); }
       }
@@ -40,20 +46,24 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="stack">
-      {google && mode !== "reset" && <>
-        <button type="button" className="btn outline" onClick={() => startOAuth("google")}>Continue with Google</button>
-        <div className="or"><span>or use email</span></div>
-      </>}
-      {mode !== "reset" && <div className="tabs">{(["in", "up"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => change(m)}>{m === "in" ? "Sign in" : "Create account"}</button>)}</div>}
-      <form className="stack" onSubmit={submit} noValidate>
-        <Field label="Email"><input name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" /></Field>
-        {mode !== "reset" && <Password key={mode} label="Password" autoComplete={mode === "in" ? "current-password" : "new-password"} />}
+      <div className="providers">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <button type="button" aria-label="Sign in with Google" onClick={useGoogle}><i><img src="/google.svg" alt="" width={24} height={24} /></i>Google</button>
+        <button type="button" aria-label="Sign in with email" aria-expanded={email} onClick={() => { setEmail(!email); change("in"); }}><i><Icon name="mail" /></i>Email</button>
+        {onGuest && <button type="button" aria-label="Use without an account" onClick={onGuest}><i><Icon name="user" /></i>Guest</button>}
+      </div>
+      {!email && error && <p role="alert" className="bad small center">{error}</p>}
+      {email && <form className="stack reveal" onSubmit={submit} noValidate>
+        <div className="field-icon"><Icon name="mail" /><input name="email" type="email" aria-label="Email" placeholder="Email" autoComplete="email" inputMode="email" autoCapitalize="none" /></div>
+        {mode !== "reset" && <Password key={mode} autoComplete={mode === "in" ? "current-password" : "new-password"} />}
         {error && <p role="alert" className="bad small">{error}</p>}
         {note && <p role="status" className="good small">{note}</p>}
-        <button className="btn" disabled={busy}>{busy ? "Please wait…" : mode === "in" ? "Continue" : mode === "up" ? "Create my account" : "Email me a reset link"}</button>
-      </form>
-      {mode === "in" && <button type="button" className="link" onClick={() => change("reset")}>Forgot password?</button>}
-      {mode === "reset" && <button type="button" className="link" onClick={() => change("in")}>Back to sign in</button>}
+        <button className="btn" disabled={busy}>{busy ? "Please wait…" : mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Email me a reset link"}</button>
+        <div className="row between">
+          {mode === "in" ? <><button type="button" className="link" onClick={() => change("up")}>Create account</button><button type="button" className="link muted" onClick={() => change("reset")}>Forgot password?</button></>
+            : <button type="button" className="link" onClick={() => change("in")}>Back to sign in</button>}
+        </div>
+      </form>}
     </div>
   );
 }
@@ -90,7 +100,7 @@ export function Account() {
     catch (e) { toast(`Couldn’t delete the account. ${(e as Error).message}`); }
   };
   if (sync.user) return (
-    <section className="card pad stack">
+    <section className="stack">
       <div className="row"><span className="dot"><Icon name="user" /></span><span className="grow"><b className="clip">{getSession()?.user.email ?? "Signed in"}</b><small className="muted" role="status">{sync.status}</small></span></div>
       <button className="btn" onClick={() => sync.run()}>Sync now</button>
       <button className="btn ghost" onClick={async () => { await signOut(); sync.run(); toast("Signed out. Your data is still on this phone."); }}>Sign out</button>
@@ -98,8 +108,8 @@ export function Account() {
     </section>
   );
   return (
-    <section className="card pad stack">
-      <p className="muted">Optional. Sign in to back up your data and get it back on a new phone.</p>
+    <section className="stack">
+      <p className="muted center">Sign in to back up your records and get them on a new phone.</p>
       <AuthForm onDone={() => sync.run()} />
       <a className="link muted small center" href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a>
     </section>

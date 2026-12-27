@@ -43,7 +43,7 @@
 | App access | All features work without sign-in |
 | Financial features | It gives no loans and moves no money. Choose the budgeting / personal finance option if offered |
 | Target age | 18 and over is the simplest; lower ages bring extra Families rules |
-| Data collected (only with sign-in) | Email address, name, user IDs, financial info (the records), and contact names typed into trips and lending |
+| Data collected (only with sign-in) | Email address, name, user IDs, financial info (the records), and names and phone numbers of people added to trips and lending (typed or picked from contacts) |
 | Purpose | App functionality and account management |
 | Shared with third parties | No (Supabase stores it on the app's behalf) |
 | Encrypted in transit | Yes |

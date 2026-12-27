@@ -1,5 +1,5 @@
 // Applies PaisaPath's icon, splash and version number to the Android project Capacitor creates.
-import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const res = "android/app/src/main/res", art = "assets/android";
@@ -24,6 +24,15 @@ if (!xml.includes('android:scheme="com.farixhere.paisapath"')) {
   if (!xml.includes("</activity>")) throw new Error("MainActivity not found in the manifest.");
   writeFileSync(manifest, xml.replace("</activity>", filter));
 }
+
+// Contact picker: the system contact list hands back only the chosen person, so no permission is needed.
+const java = "android/app/src/main/java/com/farixhere/paisapath";
+if (!existsSync(join(java, "MainActivity.java"))) throw new Error("MainActivity.java not found.");
+copyFileSync("assets/android/ContactPickerPlugin.java", join(java, "ContactPickerPlugin.java"));
+copyFileSync("assets/android/MainActivity.java", join(java, "MainActivity.java"));
+// Small white icon for budget notifications.
+mkdirSync(join(res, "drawable"), { recursive: true });
+copyFileSync("assets/android/ic_stat_paisa.xml", join(res, "drawable/ic_stat_paisa.xml"));
 
 const gradle = "android/app/build.gradle";
 const code = Number(process.env.GITHUB_RUN_NUMBER || 1);
