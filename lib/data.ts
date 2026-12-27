@@ -7,7 +7,8 @@ export type Expense = { id: string; title: string; category: string; amount: num
 export type Trip = { id: string; name: string; target: number; startDate?: string; endDate?: string; contributors: Contributor[]; payments: Payment[]; expenses: Expense[] };
 export type Budgets = { monthly: number; categories: Record<string, number> };
 export type Settings = { theme: "system" | "light" | "dark"; name: string; onboarded: boolean; reminder?: string; alerts?: boolean };
-export type Repayment = { id: string; amount: number; date: string };
+// One "batch" is one tap of the pay button. "offset" marks money cancelled against what you owe each other, not handed over.
+export type Repayment = { id: string; amount: number; date: string; batch?: string; offset?: boolean };
 export type Loan = { id: string; person: string; direction: "lent" | "borrowed"; amount: number; date: string; due?: string; note?: string; phone?: string; payments: Repayment[] };
 export type Data = { transactions: Tx[]; trips: Trip[]; loans: Loan[]; budgets: Budgets; settings: Settings };
 
@@ -193,7 +194,46 @@ export function loanTotals(l: Loan) {
   const paid = sum(l.payments.map((p) => p.amount)), left = Math.max(0, sum([l.amount, -paid]));
   return { paid, left, settled: left === 0 };
 }
-export function owed(loans: Loan[]) {
-  const total = (d: Loan["direction"]) => sum(loans.filter((l) => l.direction === d).map((l) => loanTotals(l).left));
-  return { toGet: total("lent"), toPay: total("borrowed") };
+export const personKey = (name: string) => name.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+const digits = (phone = "") => phone.replace(/\D/g, "").slice(-10);
+export const nameForPhone = (loans: Loan[], phone: string) => (digits(phone).length === 10 ? loans.find((l) => digits(l.phone) === digits(phone))?.person : undefined);
+
+// Everything with one name is one person. net > 0: they owe you. net < 0: you owe them.
+export function people(loans: Loan[]) {
+  const groups = new Map<string, Loan[]>();
+  for (const l of loans) groups.set(personKey(l.person), [...(groups.get(personKey(l.person)) ?? []), l]);
+  return [...groups].map(([key, entries]) => {
+    const left = (d: Loan["direction"]) => sum(entries.filter((l) => l.direction === d).map((l) => loanTotals(l).left));
+    const gave = left("lent"), took = left("borrowed"), net = sum([gave, -took]);
+    const open = entries.filter((l) => !loanTotals(l).settled && (net === 0 || l.direction === (net > 0 ? "lent" : "borrowed")));
+    return { key, name: entries[0].person, phone: entries.find((l) => l.phone)?.phone, entries, gave, took, net,
+      since: open.map((l) => l.date).filter(Boolean).sort()[0] ?? "", due: open.map((l) => l.due ?? "").filter(Boolean).sort()[0] ?? "" };
+  });
 }
+export type Person = ReturnType<typeof people>[number];
+export function owed(loans: Loan[]) {
+  const all = people(loans);
+  return { toGet: sum(all.map((p) => Math.max(0, p.net))), toPay: sum(all.map((p) => Math.max(0, -p.net))) };
+}
+
+// Pays the oldest entries first. Paying the whole balance also closes entries going the other way.
+export function settle(loans: Loan[], key: string, amount: number, date: string, batch = newId()): Loan[] {
+  const p = people(loans).find((x) => x.key === key);
+  if (!p || amount < 0 || amount > Math.abs(p.net)) return loans;
+  const all = amount === Math.abs(p.net), side = p.net >= 0 ? "lent" : "borrowed";
+  const added = new Map<string, Repayment[]>();
+  let cash = Math.round(amount * 100);
+  for (const l of [...p.entries].sort((a, b) => a.date.localeCompare(b.date))) {
+    const left = Math.round(loanTotals(l).left * 100), mine = l.direction === side;
+    const pay = mine ? Math.min(cash, left) : 0, offset = all ? left - pay : 0;
+    cash -= pay;
+    const rows: Repayment[] = [];
+    if (pay) rows.push({ id: `${batch}-${l.id}`, batch, amount: pay / 100, date });
+    if (offset) rows.push({ id: `${batch}-${l.id}-o`, batch, offset: true, amount: offset / 100, date });
+    added.set(l.id, rows);
+  }
+  return loans.map((l) => (added.get(l.id)?.length ? { ...l, payments: [...l.payments, ...added.get(l.id)!] } : l));
+}
+export const undoBatches = (loans: Loan[], batches: Set<string>) => loans.map((l) => ({ ...l, payments: l.payments.filter((p) => !batches.has(p.batch ?? p.id)) }));
+// If an entry is removed or moved, anything that was cancelled against it opens up again.
+export const offsetBatches = (l: Loan) => new Set(l.payments.filter((p) => l.payments.some((o) => o.offset && o.batch === p.batch)).map((p) => p.batch!));

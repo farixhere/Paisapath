@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { budgetAlerts, daily, monthGrid, worstLevel } from "./budget.ts";
 import { fillReminder, smsLink, whatsappLink, whatsappNumber } from "./nudge.ts";
-import { cleanLoans, parseBackup } from "./data.ts";
+import { cleanLoans, loanTotals, nameForPhone, offsetBatches, owed, parseBackup, people, settle, undoBatches } from "./data.ts";
 
 test("budget level follows the worst limit", () => {
   const row = (spent: number) => ({ name: "Food", limit: 100, spent });
@@ -45,4 +45,19 @@ test("phone numbers and settings survive backup", () => {
   const out = parseBackup(JSON.stringify({ transactions: [], settings: { theme: "dark", name: "F", onboarded: true, reminder: "yo {name}", alerts: false } }));
   assert.equal(out.settings?.reminder, "yo {name}");
   assert.equal(out.settings?.alerts, false);
+});
+test("one person, one balance", () => {
+  const loan = (id: string, person: string, direction: "lent" | "borrowed", amount: number) => ({ id, person, direction, amount, date: `2026-12-0${id}`, payments: [] });
+  const two = [loan("1", "Asha", "lent", 100), loan("2", " asha ", "lent", 40)];
+  assert.equal(people(two).length, 1);
+  assert.equal(people(two)[0].net, 140);
+  const part = settle(two, "asha", 120, "2026-12-09", "b");
+  assert.deepEqual(part.map((l) => loanTotals(l).left), [0, 20]);
+  const mixed = [...two, loan("3", "Asha", "borrowed", 30)];
+  assert.deepEqual(owed(mixed), { toGet: 110, toPay: 0 });
+  const closed = settle(mixed, "asha", 110, "2026-12-09", "c");
+  assert.ok(closed.every((l) => loanTotals(l).settled));
+  assert.ok(undoBatches(closed, offsetBatches(closed[2])).every((l) => !l.payments.length));
+  assert.equal(settle(two, "asha", 141, "2026-12-09"), two);
+  assert.equal(nameForPhone([{ ...two[0], phone: "+91 98765 43210" }], "9876543210"), "Asha");
 });
