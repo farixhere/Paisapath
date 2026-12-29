@@ -12,6 +12,8 @@ export type Session = { access_token: string; refresh_token: string; expires_at:
 export const getSession = (): Session | null => { try { return JSON.parse(localStorage.getItem(SESSION) ?? "null"); } catch { return null; } };
 const redirect = () => (Capacitor.isNativePlatform() ? NATIVE_REDIRECT : location.origin + location.pathname);
 
+const SLOW = "The server took too long, so the email may not have been sent. Wait a minute, then try again.";
+
 async function call(path: string, init: RequestInit = {}, token?: string) {
   let res: Response;
   try {
@@ -23,12 +25,15 @@ async function call(path: string, init: RequestInit = {}, token?: string) {
   if (!res.ok) {
     const code = String(body.error_code ?? body.code ?? "");
     const friendly: Record<string, string> = {
-      invalid_credentials: "Wrong email or password.", email_not_confirmed: "Open the confirmation link in your email first.",
+      invalid_credentials: "Wrong email or password.", email_not_confirmed: "Open the confirmation link in your email first. Check spam too.",
       user_already_exists: "That account already exists. Try signing in.", weak_password: "Use a longer password (6 or more characters).",
       email_address_not_authorized: "Email sign-up isn’t open to this address yet. Use Google sign-in.",
-      over_email_send_rate_limit: "Too many emails sent. Try again in an hour.",
+      over_email_send_rate_limit: "Too many emails just now. Wait a minute, then try again. If it keeps happening, try in an hour.",
+      request_timeout: SLOW, same_password: "Choose a password that’s different from your current one.",
+      reauthentication_needed: "For safety, sign out and use “Forgot password” instead.",
+      current_password_required: "For safety, sign out and use “Forgot password” instead.",
     };
-    throw Object.assign(new Error(friendly[code] ?? String(body.msg ?? body.message ?? "Something went wrong. Try again.")), { status: res.status });
+    throw Object.assign(new Error(friendly[code] ?? (res.status === 504 ? SLOW : String(body.msg ?? body.message ?? "Something went wrong. Try again."))), { status: res.status, code });
   }
   return body;
 }
@@ -44,9 +49,16 @@ export const signIn = async (email: string, password: string) =>
   keep(await call("/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify({ email, password }) }));
 
 // Returns null when the account needs its email confirmed first.
+// The PKCE challenge lets the confirmation link sign this phone in, and no other.
 export async function signUp(email: string, password: string) {
-  const body = await call(`/auth/v1/signup?redirect_to=${encodeURIComponent(redirect())}`, { method: "POST", body: JSON.stringify({ email, password }) });
+  localStorage.removeItem(RESET);
+  const body = await call(`/auth/v1/signup?redirect_to=${encodeURIComponent(redirect())}`, { method: "POST", body: JSON.stringify({ email, password, ...(await challenge()) }) });
   return body.access_token ? keep(body) : null;
+}
+
+export async function resendConfirmation(email: string) {
+  localStorage.removeItem(RESET);
+  await call(`/auth/v1/resend?redirect_to=${encodeURIComponent(redirect())}`, { method: "POST", body: JSON.stringify({ type: "signup", email, ...(await challenge()) }) });
 }
 
 export async function providers() {
@@ -60,16 +72,18 @@ async function pkce() {
   return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
 }
 
+const challenge = async () => ({ code_challenge: await pkce(), code_challenge_method: "s256" });
+
 export async function startOAuth(provider: string) {
   localStorage.removeItem(RESET);
-  const challenge = await pkce();
+  const code = await pkce();
   // On Android this opens the phone's browser, which Google requires.
-  location.href = `${URL_BASE}/auth/v1/authorize?provider=${provider}&redirect_to=${encodeURIComponent(redirect())}&code_challenge=${challenge}&code_challenge_method=s256`;
+  location.href = `${URL_BASE}/auth/v1/authorize?provider=${provider}&redirect_to=${encodeURIComponent(redirect())}&code_challenge=${code}&code_challenge_method=s256`;
 }
 
 export async function sendReset(email: string) {
-  const challenge = await pkce();
-  await call(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirect())}`, { method: "POST", body: JSON.stringify({ email, code_challenge: challenge, code_challenge_method: "s256" }) });
+  const proof = await challenge();
+  await call(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirect())}`, { method: "POST", body: JSON.stringify({ email, ...proof }) });
   localStorage.setItem(RESET, "1");
 }
 export const resetPending = () => localStorage.getItem(RESET) === "1";
@@ -79,11 +93,22 @@ export async function setPassword(password: string) {
 }
 export const cancelReset = () => localStorage.removeItem(RESET);
 
-export async function finishOAuth(url: string) {
-  const code = new URL(url).searchParams.get("code"), verifier = localStorage.getItem(VERIFIER);
+// Handles the app link that Google sign-in and email links come back through.
+// Any web page can open that link, so its wording is never shown to the person.
+export async function finishLink(url: string) {
+  const { searchParams: query, hash } = new URL(url), fragment = new URLSearchParams(hash.slice(1));
+  const get = (k: string) => query.get(k) ?? fragment.get(k);
+  const failed = get("error_code") ?? get("error");
+  if (failed) throw new Error(failed === "otp_expired" ? "That email link has expired or was already used. Ask for a new one." : "That sign-in didn’t finish. Please try again.");
+  const code = query.get("code"), verifier = localStorage.getItem(VERIFIER);
   if (!code || !verifier) return null;
   localStorage.removeItem(VERIFIER);
-  return keep(await call("/auth/v1/token?grant_type=pkce", { method: "POST", body: JSON.stringify({ auth_code: code, code_verifier: verifier }) }));
+  try {
+    return keep(await call("/auth/v1/token?grant_type=pkce", { method: "POST", body: JSON.stringify({ auth_code: code, code_verifier: verifier }) }));
+  } catch (e) {
+    if (!(e as { status?: number }).status) throw e;
+    throw new Error("Couldn’t sign you in from that link. If you were confirming your email, sign in with your password. To reset it, ask for a new link.");
+  }
 }
 
 async function token() {

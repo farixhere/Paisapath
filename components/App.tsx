@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { App as NativeApp } from "@capacitor/app";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { KEYS, loadData, parseBackup, type Data } from "../lib/data";
-import { NATIVE_REDIRECT, fetchBackup, finishOAuth, getSession, pushBackup, resetPending } from "../lib/cloud";
+import { NATIVE_REDIRECT, fetchBackup, finishLink, getSession, pushBackup, resetPending } from "../lib/cloud";
 import { decide, fingerprint, type Meta } from "../lib/sync";
 import { budgetAlerts } from "../lib/budget";
 import { notify } from "../lib/notify";
@@ -65,7 +65,7 @@ export default function App({ start = "home" }: { start?: string }) {
     const green = (!data.settings.onboarded && !signingIn) || /^(home|lend|trips|insights)/.test(route);
     SystemBars.setStyle({ style: green ? SystemBarsStyle.Dark : data.settings.theme === "dark" ? SystemBarsStyle.Dark : data.settings.theme === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Default }).catch(() => {});
   }, [data, route, signingIn]);
-  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 3500); return () => clearTimeout(t); }, [note]);
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), Math.max(3500, note.length * 70)); return () => clearTimeout(t); }, [note]);
 
   // Only the parts that changed are written, and only after a user action.
   const update = useCallback((patch: Partial<Data>) => {
@@ -123,17 +123,17 @@ export default function App({ start = "home" }: { start?: string }) {
     if (s && !s.onboarded) update({ settings: { ...s, onboarded: true } });
     sync();
   }, [update, sync]);
-  // Finish a Google sign-in, then sync.
+  // Finish a Google sign-in or an email link, then sync.
   useEffect(() => {
     if (!ready) return;
-    const done = (url: string) => finishOAuth(url).then((session) => {
+    const done = (url: string) => finishLink(url).then((session) => {
       if (!session) return sync();
       if (resetPending()) setNewPassword(true);
       finishWelcome();
     }).catch((e) => setNote((e as Error).message));
     if (!Capacitor.isNativePlatform()) {
       const url = location.href;
-      if (location.search.includes("code=")) history.replaceState(null, "", location.pathname + location.hash);
+      if (/[?#&](code|error|error_code)=/.test(url)) history.replaceState(null, "", location.pathname + (location.hash.includes("error") ? "" : location.hash));
       done(url);
       return;
     }
@@ -207,7 +207,7 @@ export default function App({ start = "home" }: { start?: string }) {
       )}
       {confetti > 0 && <div key={`cheer${confetti}`} className="cheer" aria-hidden="true"><Pip mood="celebrating" size="lg" still /></div>}
       {confetti > 0 && <div key={confetti} className="confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ left: `${(i * 41) % 100}%`, animationDelay: `${(i % 6) * 0.08}s` }} />)}</div>}
-      <div className="toast" role="status">{note && <><Icon name={/couldn|failed|can’t|changed\. Tap|wrong|invalid/i.test(note) ? "bell" : "check"} />{note}</>}</div>
+      <div className="toast" role="status">{note && <><Icon name={/couldn|failed|can’t|changed\. Tap|wrong|invalid|expired|didn’t/i.test(note) ? "bell" : "check"} />{note}</>}</div>
     </AppContext.Provider>
   );
 }

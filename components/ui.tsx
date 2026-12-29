@@ -21,7 +21,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className="sheet" aria-label={title} onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }}>
       <div className="row between"><h2>{title}</h2><button type="button" className="link" data-close onClick={onClose}>Close</button></div>
       {children}
     </dialog>

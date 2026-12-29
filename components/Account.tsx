@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { cancelReset, deleteAccount, getSession, providers, sendReset, setPassword, signIn, signOut, signUp, startOAuth } from "../lib/cloud";
+import { cancelReset, deleteAccount, getSession, providers, resendConfirmation, sendReset, setPassword, signIn, signOut, signUp, startOAuth } from "../lib/cloud";
 import { Icon, Sheet, useApp } from "./ui";
 
 const validEmail = (e: string) => /^\S+@\S+\.\S+$/.test(e);
@@ -19,9 +19,10 @@ function Password({ label = "Password", autoComplete }: { label?: string; autoCo
 export function AuthForm({ onDone, onGuest }: { onDone: () => void; onGuest?: () => void }) {
   const { toast } = useApp();
   const [mode, setMode] = useState<"in" | "up" | "reset">("in"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [note, setNote] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState("");
   const [google, setGoogle] = useState<boolean | null>(null), [email, setEmail] = useState(false);
   useEffect(() => { providers().then((p) => setGoogle(!!p.google)).catch(() => {}); }, []);
-  const change = (next: typeof mode) => { setMode(next); setError(""); setNote(""); };
+  const change = (next: typeof mode) => { setMode(next); setError(""); setNote(""); setUnconfirmed(""); };
   function useGoogle() {
     if (google === false) { setError("Google sign-in isn’t switched on yet. Use email for now."); return; }
     setError(""); startOAuth("google");
@@ -32,15 +33,25 @@ export function AuthForm({ onDone, onGuest }: { onDone: () => void; onGuest?: ()
     const v = new FormData(e.currentTarget), address = String(v.get("email")).trim(), password = String(v.get("password"));
     if (!validEmail(address)) return setError("Enter a valid email address.");
     if (mode !== "reset" && password.length < (mode === "up" ? 8 : 6)) return setError(mode === "up" ? "Use at least 8 characters." : "Enter your password.");
-    setBusy(true); setError(""); setNote("");
+    setBusy(true); setError(""); setNote(""); setUnconfirmed("");
     try {
       if (mode === "reset") { await sendReset(address); setNote("If that account exists, a reset link is on its way. Open it on this phone."); }
       else {
         const session = mode === "in" ? await signIn(address, password) : await signUp(address, password);
         if (session) { toast("Signed in"); onDone(); }
-        else { setMode("in"); setNote("Check your email, tap the confirmation link, then sign in here."); }
+        else { setMode("in"); setUnconfirmed(address); setNote("Check your email and spam folder, and tap the link within 5 minutes to sign in automatically. Nothing there? You may already have an account: try Google or “Forgot password”."); }
       }
-    } catch (x) { setError((x as Error).message); }
+    } catch (x) {
+      setError((x as Error).message);
+      if ((x as { code?: string }).code === "email_not_confirmed") setUnconfirmed(address);
+    }
+    setBusy(false);
+  }
+
+  async function resend() {
+    setBusy(true); setError(""); setNote("");
+    try { await resendConfirmation(unconfirmed); setNote("If that account still needs confirming, a new email is on its way. Check spam too."); }
+    catch (x) { setError((x as Error).message); }
     setBusy(false);
   }
 
@@ -59,6 +70,7 @@ export function AuthForm({ onDone, onGuest }: { onDone: () => void; onGuest?: ()
         {error && <p role="alert" className="bad small">{error}</p>}
         {note && <p role="status" className="good small">{note}</p>}
         <button className="btn" disabled={busy}>{busy ? "Please wait…" : mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Email me a reset link"}</button>
+        {unconfirmed && <button type="button" className="link" disabled={busy} onClick={resend}>Resend confirmation email</button>}
         <div className="row between">
           {mode === "in" ? <><button type="button" className="link" onClick={() => change("up")}>Create account</button><button type="button" className="link muted" onClick={() => change("reset")}>Forgot password?</button></>
             : <button type="button" className="link" onClick={() => change("in")}>Back to sign in</button>}
@@ -94,6 +106,7 @@ export const PRIVACY_URL = "https://github.com/farixhere/Paisapath/blob/app-andr
 
 export function Account() {
   const { sync, toast, ask } = useApp();
+  const [changing, setChanging] = useState(false);
   const remove = async () => {
     if (!(await ask("Delete your account and its cloud backup for good? Records on this phone stay.", "Delete account", "DELETE"))) return;
     try { await deleteAccount(); sync.run(); toast("Account deleted"); }
@@ -103,6 +116,8 @@ export function Account() {
     <section className="stack">
       <div className="row"><span className="dot"><Icon name="user" /></span><span className="grow"><b className="clip">{getSession()?.user.email ?? "Signed in"}</b><small className="muted" role="status">{sync.status}</small></span></div>
       <button className="btn" onClick={() => sync.run()}>Sync now</button>
+      <button className="btn ghost" onClick={() => setChanging(true)}>Change password</button>
+      {changing && <NewPassword onClose={() => setChanging(false)} />}
       <button className="btn ghost" onClick={async () => { await signOut(); sync.run(); toast("Signed out. Your data is still on this phone."); }}>Sign out</button>
       <button className="link bad" onClick={remove}>Delete account</button>
     </section>
